@@ -19,6 +19,7 @@ link_file "$DOTFILES_DIR/config/sway/config" "$HOME/.config/sway/config"
 link_file "$DOTFILES_DIR/config/waybar/config.jsonc" "$HOME/.config/waybar/config.jsonc"
 link_file "$DOTFILES_DIR/config/waybar/style.css" "$HOME/.config/waybar/style.css"
 link_file "$DOTFILES_DIR/config/nvim/init.lua" "$HOME/.config/nvim/init.lua"
+link_file "$DOTFILES_DIR/config/qutebrowser/config.py" "$HOME/.config/qutebrowser/config.py"
 
 # 2. Symlink user scripts
 chmod +x "$DOTFILES_DIR"/local/bin/*

@@ -1,0 +1,12 @@
+config.load_autoconfig(False)
+
+c.content.blocking.method = "both"
+
+c.url.searchengines = {
+    "DEFAULT": "https://duckduckgo.com/?q={}",
+    "aw": "https://wiki.archlinux.org/index.php?search={}",
+    "gh": "https://github.com/search?q={}"
+    "yt": "https://www.youtube.com/results?search_query={}",
+}
+
+
