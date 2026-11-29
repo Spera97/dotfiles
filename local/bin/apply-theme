@@ -3,7 +3,7 @@ set -e
 
 source "$HOME/.config/theme/colors.env"
 
-mkdir -p "$HOME/.config/kitty" "$HOME/.config/fuzzel" "$HOME/.config/sway" "$HOME/.config/waybar"
+mkdir -p "$HOME/.config/kitty" "$HOME/.config/fuzzel" "$HOME/.config/sway" "$HOME/.config/waybar" "$HOME/.config/nvim"
 
 # 1. Kitty theme file
 cat << EOF > "$HOME/.config/kitty/current-theme.conf"
@@ -143,6 +143,21 @@ if [ -f /etc/ly/config.ini ]; then
         -e "s/^#\?[[:space:]]*gameoflife_fg = .*/gameoflife_fg = 0x00${GREEN}/" \
         /etc/ly/config.ini
 fi
+
+# 7. Neovim colors
+cat << EOF > "$HOME/.config/nvim/colors.lua"
+return {
+    bg             = "#${BG}",
+    fg             = "#${FG}",
+    fg_bright      = "#${FG_BRIGHT}",
+    accent         = "#${ACCENT}",
+    bright_black   = "#${BRIGHT_BLACK}",
+    bright_red     = "#${BRIGHT_RED}",
+    bright_green   = "#${BRIGHT_GREEN}",
+    bright_yellow  = "#${BRIGHT_YELLOW}",
+    bright_magenta = "#${BRIGHT_MAGENTA}",
+}
+EOF
 
 # Reload live sessions
 swaymsg reload >/dev/null 2>&1 || true

@@ -40,6 +40,18 @@ touch() {
 	command touch "$@"
 }
 
+export BAT_THEME="ansi"
+export BAT_PAGING="never"
+
+bat() {
+	if [[ "$1" == "-P" ]]; then
+		shift
+		command bat --paging=always "$@"
+	else
+		command bat "$@"
+	fi
+}
+
 git_prompt_info() {
 	local branch
 	branch=$(git symbolic-ref --short HEAD 2>/dev/null || git rev-parse --short HEAD 2>/dev/null)
