@@ -1,0 +1,240 @@
+@import "colors.css";
+@import "theme.css";
+
+window#waybar {
+    background-color: alpha(@bg, 0.9);
+    border-bottom: 2px solid @bright_black;
+    color: @fg;
+}
+
+window#waybar.hidden {
+    opacity: 0.2;
+}
+
+button {
+    box-shadow: inset 0 -3px transparent;
+    border: none;
+}
+
+button:hover {
+    background: inherit;
+    box-shadow: inset 0 -3px @fg_bright;
+}
+
+#pulseaudio:hover {
+    background-color: @yellow;
+}
+
+#workspaces button {
+    padding: 0 5px;
+    background-color: transparent;
+    color: @fg;
+}
+
+#workspaces button:hover {
+    background: alpha(@accent, 0.15);
+}
+
+#workspaces button.focused,
+#workspaces button.active {
+    background-color: @accent;
+    color: @bg;
+    box-shadow: inset 0 -3px @bright_blue;
+}
+
+#workspaces button.urgent {
+    background-color: @red;
+    color: @bg;
+}
+
+#mode {
+    background-color: @yellow;
+    color: @bg;
+    box-shadow: inset 0 -3px @bright_yellow;
+}
+
+#clock,
+#battery,
+#cpu,
+#memory,
+#temperature,
+#backlight,
+#custom-network,
+#pulseaudio,
+#custom-media,
+#tray,
+#mode,
+#idle_inhibitor,
+#scratchpad,
+#power-profiles-daemon,
+#custom-power {
+    padding: 0 10px;
+    color: @fg_bright;
+}
+
+#window,
+#workspaces {
+    margin: 0 4px;
+}
+
+.modules-left > widget:first-child > #workspaces {
+    margin-left: 0;
+}
+
+.modules-right > widget:last-child > #workspaces {
+    margin-right: 0;
+}
+
+#clock {
+    background-color: @bright_black;
+}
+
+#battery {
+    background-color: @fg_bright;
+    color: @bg;
+}
+
+#battery.charging,
+#battery.plugged {
+    background-color: @green;
+    color: @bg;
+}
+
+@keyframes blink {
+    to {
+        background-color: @fg_bright;
+        color: @bg;
+    }
+}
+
+#battery.critical:not(.charging) {
+    background-color: @red;
+    animation: blink 0.5s steps(12) infinite alternate;
+}
+
+#power-profiles-daemon {
+    padding-right: 15px;
+}
+
+#power-profiles-daemon.performance {
+    background-color: @red;
+}
+
+#power-profiles-daemon.balanced {
+    background-color: @blue;
+}
+
+#power-profiles-daemon.power-saver {
+    background-color: @green;
+    color: @bg;
+}
+
+#cpu {
+    background-color: @green;
+    color: @bg;
+}
+
+#memory {
+    background-color: @magenta;
+    color: @bg;
+}
+
+#backlight {
+    background-color: @cyan;
+    color: @bg;
+}
+
+#custom-network {
+    background-color: @blue;
+}
+
+#custom-network.disconnected {
+    background-color: @red;
+}
+
+#pulseaudio {
+    background-color: @bright_yellow;
+    color: @bg;
+}
+
+#pulseaudio.muted {
+    background-color: @bright_black;
+    color: @fg;
+}
+
+#custom-media {
+    background-color: @bright_green;
+    color: @bg;
+    min-width: 100px;
+}
+
+#temperature {
+    background-color: @yellow;
+    color: @bg;
+}
+
+#temperature.critical {
+    background-color: @red;
+}
+
+#tray {
+    background-color: @blue;
+}
+
+#tray > .passive {
+    -gtk-icon-effect: dim;
+}
+
+#tray > .needs-attention {
+    -gtk-icon-effect: highlight;
+    background-color: @red;
+}
+
+#idle_inhibitor {
+    background-color: @bright_black;
+    color: @fg;
+}
+
+#idle_inhibitor.activated {
+    background-color: @fg_bright;
+    color: @bg;
+}
+
+#language {
+    background-color: @cyan;
+    color: @bg;
+    padding: 0 5px;
+    margin: 0 5px;
+    min-width: 16px;
+}
+
+#keyboard-state {
+    background-color: @bright_green;
+    color: @bg;
+    margin: 0 5px;
+    min-width: 16px;
+}
+
+#keyboard-state > label {
+    padding: 0 5px;
+}
+
+#keyboard-state > label.locked {
+    background-color: alpha(@bg, 0.25);
+}
+
+#scratchpad {
+    background-color: alpha(@bg, 0.25);
+}
+
+#scratchpad.empty {
+    background-color: transparent;
+}
+
+#custom-power {
+    background-color: @bright_red;
+    color: @bg;
+}
+
+
+

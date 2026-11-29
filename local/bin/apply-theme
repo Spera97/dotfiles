@@ -1,0 +1,153 @@
+#!/usr/bin/env bash
+set -e
+
+source "$HOME/.config/theme/colors.env"
+
+mkdir -p "$HOME/.config/kitty" "$HOME/.config/fuzzel" "$HOME/.config/sway" "$HOME/.config/waybar"
+
+# 1. Kitty theme file
+cat << EOF > "$HOME/.config/kitty/current-theme.conf"
+font_family             $FONT
+font_size               $FONT_SIZE.0
+background              #$BG
+foreground              #$FG
+cursor                  #$CURSOR
+selection_background    #$ACCENT
+selection_foreground    #$BG
+
+color0                  #$BLACK
+color8                  #$BRIGHT_BLACK
+color1                  #$RED
+color9                  #$BRIGHT_RED
+color2                  #$GREEN
+color10                 #$BRIGHT_GREEN
+color3                  #$YELLOW
+color11                 #$BRIGHT_YELLOW
+color4                  #$BLUE
+color12                 #$BRIGHT_BLUE
+color5                  #$MAGENTA
+color13                 #$BRIGHT_MAGENTA
+color6                  #$CYAN
+color14                 #$BRIGHT_CYAN
+color7                  #$WHITE
+color15                 #$BRIGHT_WHITE
+
+active_tab_foreground   #$BG
+active_tab_background   #$ACCENT
+inactive_tab_foreground #$FG
+inactive_tab_background #$BG
+EOF
+
+# 2. Fuzzel config
+cat << EOF > "$HOME/.config/fuzzel/fuzzel.ini"
+[main]
+font=${FONT}:size=${FONT_SIZE}
+prompt="❯ "
+icon-theme=hicolor
+width=45
+lines=12
+horizontal-pad=16
+vertical-pad=12
+inner-pad=8
+
+[colors]
+background=${BG}f2
+text=${FG}ff
+prompt=${BRIGHT_BLUE}ff
+placeholder=${BRIGHT_BLACK}ff
+input=${FG_BRIGHT}ff
+match=${ACCENT}ff
+selection=${ACCENT}ff
+selection-text=${BG}ff
+selection-match=${BG}ff
+counter=${CYAN}ff
+border=${ACCENT}ff
+
+[border]
+width=${BORDER_WIDTH}
+radius=${RADIUS}
+EOF
+
+# 3. Sway theme include file
+cat << EOF > "$HOME/.config/sway/theme.conf"
+font pango:${FONT} 10
+default_border pixel ${BORDER_WIDTH}
+corner_radius ${RADIUS}
+
+# class                 border         backgr.   text          indicator      child_border
+client.focused          #${ACCENT}     #${BG}    #${FG_BRIGHT} #${BRIGHT_BLUE} #${ACCENT}
+client.focused_inactive #${BRIGHT_BLACK} #${BG}    #${FG}        #${BRIGHT_BLACK} #${BRIGHT_BLACK}
+client.unfocused        #1c2222        #${BG}    #${BRIGHT_BLACK} #1c2222       #1c2222
+client.urgent           #${RED}        #${RED}   #${BG}        #${BRIGHT_RED}   #${RED}
+EOF
+
+# 4. Waybar CSS variables file
+cat << EOF > "$HOME/.config/waybar/colors.css"
+@define-color bg #${BG};
+@define-color fg #${FG};
+@define-color fg_bright #${FG_BRIGHT};
+@define-color accent #${ACCENT};
+@define-color black #${BLACK};
+@define-color bright_black #${BRIGHT_BLACK};
+@define-color red #${RED};
+@define-color bright_red #${BRIGHT_RED};
+@define-color green #${GREEN};
+@define-color bright_green #${BRIGHT_GREEN};
+@define-color yellow #${YELLOW};
+@define-color bright_yellow #${BRIGHT_YELLOW};
+@define-color blue #${BLUE};
+@define-color bright_blue #${BRIGHT_BLUE};
+@define-color magenta #${MAGENTA};
+@define-color bright_magenta #${BRIGHT_MAGENTA};
+@define-color cyan #${CYAN};
+@define-color bright_cyan #${BRIGHT_CYAN};
+EOF
+
+# 5. Waybar typography & radius
+cat << EOF > "$HOME/.config/waybar/theme.css"
+* {
+    font-family: "${FONT}", "JetBrainsMono Nerd Font", sans-serif;
+    font-size: ${FONT_SIZE}px;
+}
+
+button,
+#clock,
+#battery,
+#cpu,
+#memory,
+#disk,
+#temperature,
+#backlight,
+#custom-network,
+#pulseaudio,
+#custom-media,
+#tray,
+#mode,
+#idle_inhibitor,
+#scratchpad,
+#power-profiles-daemon,
+#custom-power {
+    border-radius: ${RADIUS}px;
+}
+EOF
+
+# 6. Ly display manager colors & animation
+if [ -f /etc/ly/config.ini ]; then
+    sudo sed -i \
+        -e "s/^#\?[[:space:]]*animation = .*/animation = gameoflife/" \
+        -e "s/^#\?[[:space:]]*bg = .*/bg = 0x00${BG}/" \
+        -e "s/^#\?[[:space:]]*fg = .*/fg = 0x00${FG}/" \
+        -e "s/^#\?[[:space:]]*border_fg = .*/border_fg = 0x00${ACCENT}/" \
+        -e "s/^#\?[[:space:]]*error_bg = .*/error_bg = 0x00${BG}/" \
+        -e "s/^#\?[[:space:]]*error_fg = .*/error_fg = 0x01${RED}/" \
+        -e "s/^#\?[[:space:]]*gameoflife_fg = .*/gameoflife_fg = 0x00${GREEN}/" \
+        /etc/ly/config.ini
+fi
+
+# Reload live sessions
+swaymsg reload >/dev/null 2>&1 || true
+killall -SIGUSR1 kitty 2>/dev/null || true
+
+echo "Theme applied!"
+
+
