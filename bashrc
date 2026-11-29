@@ -51,7 +51,7 @@ git_prompt_info() {
 	fi
 
 	local counts ahead behind
-	counts=$(git rev-list --left-right --count @{}...HEAD 2>/dev/null)
+	counts=$(git rev-list --left-right --count "@{u}...HEAD" 2>/dev/null)
 	if [ -n "$counts" ]; then
 		behind=$(awk '{print $1}' <<< "$counts")
 		ahead=$(awk '{print $2}' <<< "$counts")
