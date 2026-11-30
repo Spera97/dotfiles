@@ -1,6 +1,7 @@
 config.load_autoconfig(False)
 
 c.content.blocking.method = "both"
+c.window.transparent = True
 
 c.url.searchengines = {
     "DEFAULT": "https://duckduckgo.com/?q={}",

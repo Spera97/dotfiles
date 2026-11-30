@@ -27,6 +27,9 @@ link_file "$DOTFILES_DIR/local/bin/apply-theme" "$HOME/.local/bin/apply-theme"
 link_file "$DOTFILES_DIR/local/bin/wifi-popup" "$HOME/.local/bin/wifi-popup"
 link_file "$DOTFILES_DIR/local/bin/wifi-status" "$HOME/.local/bin/wifi-status"
 
+# 2.5 Sylink media resources
+link_file "$DOTFILES_DIR/src/desktop.jpg" "$HOME/Pictures/Wallpaper/dekstop.jpg"
+
 # 3. Optional ThinkPad/Intel Wi-Fi tweak
 read -rp "Install /etc/modprobe.d/iwlwifi.conf (Intel AX201 power-save fix)? [y/N]: " ans
 if [[ "$ans" =~ ^[Yy]$ ]]; then
