@@ -1,31 +1,56 @@
 #!/usr/bin/env bash
 
 FLAG="/tmp/wifi-popup-open"
+SESSION="/tmp/wifi-popup-session.conf"
 
-# if floating wifi window is open close it and exit
 if [ -f "$FLAG" ]; then
-	rm -f "$FLAG"
+	rm -f "$FLAG" "$SESSION"
 	swaymsg '[app_id="floating_wifi"] kill' >/dev/null 2>&1
 	pkill -RTMIN+8 waybar
 	exit 0
 fi
 
-# if not mark that it's gonna be open now
+eth_iface=$(ip -o link show | awk -F': ' '$2 ~ /^en/ {print $2; exit}')
+eth_ip=$([ -n "$eth_iface" ] && ip -4 -o addr show dev "$eth_iface" | awk '{print $4; exit}')
+
+if [ -n "$eth_ip" ]; then
+	cat << 'EOF' > "$SESSION"
+new_tab Ethernet
+launch --title "Ethernet" ethernet-tui
+focus
+new_tab Wi-Fi
+launch --title "Wi-Fi" impala
+EOF
+else
+	cat << 'EOF' > "$SESSION"
+new_tab Ethernet
+launch --title "Ethernet" ethernet-tui
+new_tab Wi-Fi
+launch --title "Wi-Fi" impala
+focus
+EOF
+fi
+
 touch "$FLAG"
 pkill -RTMIN+8 waybar
-# launch impala floating_wifi
+
 kitty --app-id floating_wifi \
 	-o confirm_os_window_close=0 \
 	-o remember_window_size=no \
-	-o initial_window_width=620 \
-	-o initial_window_height=520 \
-	-o window_padding_width=4 \
-	-e impala 
+	-o initial_window_width=660 \
+	-o initial_window_height=540 \
+	-o window_padding_width=6 \
+	-o tab_bar_edge=top \
+	-o tab_bar_style=separator \
+	-o "tab_separator= │ " \
+	-o "tab_title_template= {index}: {title} " \
+	-o "map alt+tab next_tab" \
+	-o "map alt+1 goto_tab 1" \
+	-o "map alt+2 goto_tab 2" \
+	--session "$SESSION"
 
-# if closed via 'q' in impala
 if [ -f "$FLAG" ]; then
-	rm -f "$FLAG"
+	rm -f "$FLAG" "$SESSION"
 	pkill -RTMIN+8 waybar
 fi
-
 

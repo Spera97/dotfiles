@@ -26,16 +26,17 @@ chmod +x "$DOTFILES_DIR"/local/bin/*
 link_file "$DOTFILES_DIR/local/bin/apply-theme" "$HOME/.local/bin/apply-theme"
 link_file "$DOTFILES_DIR/local/bin/wifi-popup" "$HOME/.local/bin/wifi-popup"
 link_file "$DOTFILES_DIR/local/bin/wifi-status" "$HOME/.local/bin/wifi-status"
+link_file "$DOTFILES_DIR/local/bin/ethernet-tui" "$HOME/.local/bin/ethernet-tui"
 
 # 2.5 Sylink media resources
-link_file "$DOTFILES_DIR/src/desktop.jpg" "$HOME/Pictures/Wallpaper/dekstop.jpg"
+#link_file "$DOTFILES_DIR/res/desktop.jpg" "$HOME/Pictures/Wallpapers/desktop.jpg"
 
 # 3. Optional ThinkPad/Intel Wi-Fi tweak
-read -rp "Install /etc/modprobe.d/iwlwifi.conf (Intel AX201 power-save fix)? [y/N]: " ans
-if [[ "$ans" =~ ^[Yy]$ ]]; then
-    sudo cp "$DOTFILES_DIR/system/iwlwifi.conf" /etc/modprobe.d/iwlwifi.conf
-    echo "Installed /etc/modprobe.d/iwlwifi.conf"
-fi
+#read -rp "Install /etc/modprobe.d/iwlwifi.conf (Intel AX201 power-save fix)? [y/N]: " ans
+#if [[ "$ans" =~ ^[Yy]$ ]]; then
+#    sudo cp "$DOTFILES_DIR/system/iwlwifi.conf" /etc/modprobe.d/iwlwifi.conf
+#    echo "Installed /etc/modprobe.d/iwlwifi.conf"
+#fi
 
 # 4. Generate theme files & reload
 "$HOME/.local/bin/apply-theme"
