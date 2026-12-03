@@ -8,6 +8,7 @@
 alias ls='ls --color=auto'
 alias ll='ls -la'
 alias l='ll'
+alias lh='ls -lah'
 alias grep='grep --color=auto'
 alias vim='nvim'
 alias vi='vim'

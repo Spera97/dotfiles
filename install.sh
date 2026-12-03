@@ -31,6 +31,7 @@ link_file "$DOTFILES_DIR/local/bin/temp-status" "$HOME/.local/bin/temp-status"
 link_file "$DOTFILES_DIR/local/bin/gpu-status" "$HOME/.local/bin/gpu-status"
 link_file "$DOTFILES_DIR/local/bin/cpu-status" "$HOME/.local/bin/cpu-status"
 link_file "$DOTFILES_DIR/local/bin/mem-status" "$HOME/.local/bin/mem-status"
+link_file "$DOTFILES_DIR/local/bin/cube-lock" "$HOME/.local/bin/cube-lock"
 
 # 2.5 Sylink media resources
 #link_file "$DOTFILES_DIR/res/desktop.jpg" "$HOME/Pictures/Wallpapers/desktop.jpg"

@@ -36,7 +36,7 @@ bindsym $mod+d exec $menu
 floating_modifier $mod normal
 bindsym $mod+Shift+c reload
 bindsym $mod+Shift+e exec swaynag -t warning -m 'You pressed the exit shortcut. Do you really want to exit sway? This will end your Wayland session.' -B 'Yes, exit sway' 'swaymsg exit'
-bindsym $mod+Escape exec swaylock -f -c 000000
+bindsym $mod+Escape exec ~/.local/bin/cube-lock
 bindsym $mod+space input "type:keyboard" xkb_switch_layout next
 
 ### Focus & Movement
