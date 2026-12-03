@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+
+read -r pct used_g total_g avail_g swap_used_g swap_total_g <<< "$(awk '
+/^MemTotal:/     { tot=$2 }
+/^MemAvailable:/ { avail=$2 }
+/^SwapTotal:/    { stot=$2 }
+/^SwapFree:/     { sfree=$2 }
+END {
+	used = tot - avail
+	pct  = (tot > 0) ? int(used * 100 / tot + 0.5) : 0
+	printf "%d %.1f %.0f %.1f %.1f %.0f",
+		pct, used/1048576, tot/1048576, avail/1048576, (stot-sfree)/1048576, stot/1048576
+}' /proc/meminfo)"
+
+# Auto-detect RAM type/speed if available without root, or fall back cleanly to total GiB
+mem_header="Memory (${total_g} GiB)"
+if [ -r /sys/firmware/dmi/tables/DMI ]; then
+	dmi_info=$(dmidecode -t memory 2>/dev/null | awk '
+		/Type: DDR/ && !t { t=$2 }
+		/Configured Memory Speed:/ && $4 ~ /^[0-9]+$/ && !s { s=$4 " " $5 }
+		/Size:/ && $2 ~ /^[0-9]+$/ { count++; sz=$2 " " $3 }
+		END {
+			if (t != "" && count > 0) {
+				printf "%s%s (%dx%s)", t, (s != "" ? "-" s : ""), count, sz
+			}
+		}
+	')
+	[ -n "$dmi_info" ] && mem_header="$dmi_info"
+fi
+
+icon=$(printf '%b' '\uefc5')
+tooltip="${mem_header}\\nLoad : ${pct}%\\nUsed : ${used_g} / ${total_g} GiB\\nAvail: ${avail_g} GiB\\nSwap : ${swap_used_g} / ${swap_total_g} GiB"
+
+printf '{"text":"%s%% <span size=\x27large\x27>%s</span>","tooltip":"%s"}\n' \
+	"$pct" "$icon" "$tooltip"
+

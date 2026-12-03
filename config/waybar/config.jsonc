@@ -10,25 +10,27 @@
         "sway/workspaces",
         "sway/mode",
         "sway/scratchpad",
-        "custom/media"
+        //"custom/media",
+        "custom/cpu",
+        "custom/memory",
+	"custom/gpu",
+	"custom/temp"
     ],
     "modules-center": [
         "sway/window"
     ],
     "modules-right": [
-        "mpd",
-        "idle_inhibitor",
+        //"mpd",
+        //"idle_inhibitor",
         "pulseaudio",
         "custom/network",
-        "power-profiles-daemon",
-        "cpu",
-        "memory",
-        "temperature",
-        "backlight",
-        "keyboard-state",
+        //"power-profiles-daemon",
+        //"temperature",
+        //"backlight",
+        //"keyboard-state",
         "sway/language",
-        "battery",
-        "battery#bat2",
+        //"battery",
+        //"battery#bat2",
         "clock",
         "tray",
         "custom/power"
@@ -136,12 +138,18 @@
         "tooltip-format": "<big>{:%Y %B}</big>\n<tt><small>{calendar}</small></tt>",
         "format-alt": "{:%Y-%m-%d}"
     },
-    "cpu": {
-        "format": "{usage}% ",
-        "tooltip": false
+    "custom/cpu": {
+	"exec": "~/.local/bin/cpu-status",
+	"return-type": "json",
+	"interval": 5,
+        "format": "{}"
     },
-    "memory": {
-        "format": "{}% "
+    "custom/memory": {
+	"exec": "~/.local/bin/mem-status",
+	"return-type": "json",
+	"interval": 5,
+        "format": "{}"
+	//"
     },
     "temperature": {
         // "thermal-zone": 2,
@@ -197,10 +205,24 @@
 //	"on-click": "kitty --app-id floating-wifi --class floating_wifi -o remember_window_size=no -o initial_window_width=620 -o initial_window_height=520 -o window_padding_width=4 -e impala"
 //    },
     "custom/network": {
-	    "exec": "/home/spera/.local/bin/wifi-status",
+	    "exec": "~/.local/bin/wifi-status",
 	    "interval": 5,
 	    "signal": 8,
-	    "on-click": "/home/spera/.local/bin/wifi-popup"
+	    "on-click": "~/.local/bin/wifi-popup"
+    },
+    "custom/temp": {
+	    "exec": "~/.local/bin/temp-status",
+	    "on-click": "~/.local/bin/temp-status --toggle",
+	    "return-type": "json",
+	    "interval": 5,
+	    "signal": 9,
+	    "format": "{}"
+    },
+    "custom/gpu": {
+	    "exec": "~/.local/bin/gpu-status",
+	    "return-type": "json",
+	    "interval": 5,
+	    "format": "{}"
     },
     "pulseaudio": {
         // "scroll-step": 1, // %, can be a float
@@ -232,6 +254,12 @@
         "escape": true,
         "exec": "$HOME/.config/waybar/mediaplayer.py 2> /dev/null" // Script in resources folder
         // "exec": "$HOME/.config/waybar/mediaplayer.py --player spotify 2> /dev/null" // Filter player based on name
+    },
+    "sway/language": {
+	"format": "{}",
+	"format-en": "en",
+	"format-sr": "ср",
+	"format-sr-latin": "sr"
     },
     "custom/power": {
         "format" : "⏻ ",

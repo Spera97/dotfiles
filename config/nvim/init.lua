@@ -55,6 +55,14 @@ vim.api.nvim_create_autocmd({ "VimEnter", "BufEnter", "ModeChanged" }, {
     callback = show_current_mode,
 })
 
+-- Allow Normal/Visual mode commands to work when Serbian Cyrillic layout is active
+--vim.opt.langmap = table.concat({
+--    "ФИСВУАПРШОЛДТЩЗЙКЫЕГМЦЧНЯ;ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+--    "фисвуапршолђтшзјкљегмцчња;abcdefghijklmnopqrstuvwxyz",
+--    "љq,њw,еe,рr,тt,зz,уu,иi,оo,пp,аa,сs,дd,фf,гg,хh,јj,кk,лl,џx,цc,вv,бb,нn,мm",
+--    "ЉQ,ЊW,ЕE,РR,ТT,ЗZ,УU,ИI,ОO,ПP,АA,СS,ДD,ФF,ГG,ХH,ЈJ,КK,ЛL,ЏX,ЦC,ВV,БB,НN,МM",
+--    "ч\\;,Ч\\:,ћ\\',Ћ\\\",ж\\\\,Ж\\|,ш\\[,Ш\\{,ђ\\],Ђ\\}",
+--}, ",")
 
 
 

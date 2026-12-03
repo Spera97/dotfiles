@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+
+FLAG="/tmp/temp-expanded"
+
+if [ "$1" = "--toggle" ]; then
+	if [ -f "$FLAG" ]; then
+		rm -f "$FLAG"
+	else
+		touch "$FLAG"
+	fi
+	pkill -RTMIN+9 waybar
+	exit 0
+fi
+
+read_temp() {
+	local val
+	val=$(cat "$1" 2>/dev/null)
+	[ -n "$val" ] && awk -v v="$val" 'BEGIN { printf "%.0f", v / 1000 }'
+}
+
+find_hwmon_by_name() {
+	local target="$1"
+	for d in /sys/class/hwmon/hwmon*; do
+		if [ "$(cat "$d/name" 2>/dev/null)" = "$target" ]; then
+			echo "$d"
+			return
+		fi
+	done
+}
+
+k10=$(find_hwmon_by_name "k10temp")
+nvme=$(find_hwmon_by_name "nvme")
+chipset=$(find_hwmon_by_name "prom21_xhci")
+wifi=$(find_hwmon_by_name "mt7925_phy0")
+eth=$(find_hwmon_by_name "r8169_0_800:00")
+
+cpu_t=$([ -n "$k10" ] && read_temp "$k10/temp1_input")
+cpu_ccd=$([ -n "$k10" ] && read_temp "$k10/temp3_input")
+ssd_t=$([ -n "$nvme" ] && read_temp "$nvme/temp1_input")
+ssd_ctrl=$([ -n "$nvme" ] && read_temp "$nvme/temp2_input")
+mb_t=$([ -n "$chipset" ] && read_temp "$chipset/temp1_input")
+wifi_t=$([ -n "$wifi" ] && read_temp "$wifi/temp1_input")
+eth_t=$([ -n "$eth" ] && read_temp "$eth/temp1_input")
+
+ram_temps=()
+for d in /sys/class/hwmon/hwmon*; do
+	if [ "$(cat "$d/name" 2>/dev/null)" = "spd5118" ]; then
+		t=$(read_temp "$d/temp1_input")
+		[ -n "$t" ] && ram_temps+=("$t")
+	fi
+done
+ram_t="${ram_temps[0]}"
+if [ -n "${ram_temps[1]}" ] && [ "${ram_temps[1]}" -gt "${ram_t:-0}" ] 2>/dev/null; then
+	ram_t="${ram_temps[1]}"
+fi
+
+gpu_t=$(nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader 2>/dev/null | awk '{printf "%.0f", $1}')
+
+# Collect valid (label:temp) pairs for Min/Max and Expanded views
+entries=()
+[ -n "$cpu_t" ] && entries+=("cpu:${cpu_t}")
+[ -n "$gpu_t" ] && entries+=("gpu:${gpu_t}")
+[ -n "$ssd_t" ] && entries+=("ssd:${ssd_t}")
+[ -n "$mb_t" ]  && entries+=("mb:${mb_t}")
+[ -n "$ram_t" ] && entries+=("ram:${ram_t}")
+
+max_label="--"; max_val=-999
+min_label="--"; min_val=999
+expanded_parts=()
+
+for item in "${entries[@]}"; do
+	lbl="${item%%:*}"
+	val="${item#*:}"
+	expanded_parts+=("${lbl}: ${val}°C")
+	if [ "$val" -gt "$max_val" ] 2>/dev/null; then
+		max_val="$val"
+		max_label="$lbl"
+	fi
+	if [ "$val" -lt "$min_val" ] 2>/dev/null; then
+		min_val="$val"
+		min_label="$lbl"
+	fi
+done
+
+class="normal"
+if [ "$max_val" -ge 85 ] 2>/dev/null; then
+	class="critical"
+elif [ "$max_val" -ge 75 ] 2>/dev/null; then
+	class="warning"
+fi
+
+if [ -f "$FLAG" ]; then
+	text=$(IFS="  "; echo "${expanded_parts[*]}")
+else
+	text="${max_label}: ${max_val}°C  ${min_label}: ${min_val}°C"
+fi
+
+tooltip="CPU (9800X3D) : ${cpu_t:---}°C (Die: ${cpu_ccd:---}°C)\nGPU (5070 Ti) : ${gpu_t:---}°C\nSSD (KC3000)  : ${ssd_t:---}°C (Ctrl: ${ssd_ctrl:---}°C)\nMB (B850)     : ${mb_t:---}°C\nDDR5 RAM      : ${ram_temps[0]:---}°C / ${ram_temps[1]:---}°C\nWi-Fi / LAN   : ${wifi_t:---}°C / ${eth_t:---}°C\n\nClick to expand/collapse on bar"
+
+printf '{"text":"%s","tooltip":"%s","class":"%s"}\n' "$text" "$tooltip" "$class"
+

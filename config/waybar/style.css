@@ -53,20 +53,18 @@ button:hover {
     box-shadow: inset 0 -3px @bright_yellow;
 }
 
-#clock,
-#battery,
-#cpu,
+#scratchpad,
+#custom-cpu,
 #memory,
+#custom-memory,
+#custom-gpu,
 #temperature,
-#backlight,
-#custom-network,
 #pulseaudio,
+#custom-network,
 #custom-media,
 #tray,
 #mode,
-#idle_inhibitor,
-#scratchpad,
-#power-profiles-daemon,
+#clock,
 #custom-power {
     padding: 0 10px;
     color: @fg_bright;
@@ -129,13 +127,33 @@ button:hover {
     color: @bg;
 }
 
-#cpu {
+#custom-cpu {
     background-color: @green;
     color: @bg;
 }
 
-#memory {
+#custom-memory {
     background-color: @magenta;
+    color: @bg;
+}
+
+#custom-gpu {
+    background-color: @cyan;
+    color: @bg;
+}
+
+#custom-temp {
+    background-color: @yellow;
+    color: @bg;
+}
+
+#custom-temp.warning {
+    background-color: @bright_yellow;
+    color: @bg;
+}
+
+#custom-temp.critical {
+    background-color: @red;
     color: @bg;
 }
 

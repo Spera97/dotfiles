@@ -27,6 +27,10 @@ link_file "$DOTFILES_DIR/local/bin/apply-theme" "$HOME/.local/bin/apply-theme"
 link_file "$DOTFILES_DIR/local/bin/wifi-popup" "$HOME/.local/bin/wifi-popup"
 link_file "$DOTFILES_DIR/local/bin/wifi-status" "$HOME/.local/bin/wifi-status"
 link_file "$DOTFILES_DIR/local/bin/ethernet-tui" "$HOME/.local/bin/ethernet-tui"
+link_file "$DOTFILES_DIR/local/bin/temp-status" "$HOME/.local/bin/temp-status"
+link_file "$DOTFILES_DIR/local/bin/gpu-status" "$HOME/.local/bin/gpu-status"
+link_file "$DOTFILES_DIR/local/bin/cpu-status" "$HOME/.local/bin/cpu-status"
+link_file "$DOTFILES_DIR/local/bin/mem-status" "$HOME/.local/bin/mem-status"
 
 # 2.5 Sylink media resources
 #link_file "$DOTFILES_DIR/res/desktop.jpg" "$HOME/Pictures/Wallpapers/desktop.jpg"

@@ -23,6 +23,12 @@ input type:touchpad {
 bindgesture pinch:2:inward nop
 bindgesture pinch:2:outward nop
 
+input "type:keyboard" {
+	xkb_layout "us,rs,rs"
+	xkb_variant ",latin,"
+}
+
+
 ### Basics
 bindsym $mod+Return exec $term
 bindsym $mod+Shift+q kill
@@ -31,6 +37,7 @@ floating_modifier $mod normal
 bindsym $mod+Shift+c reload
 bindsym $mod+Shift+e exec swaynag -t warning -m 'You pressed the exit shortcut. Do you really want to exit sway? This will end your Wayland session.' -B 'Yes, exit sway' 'swaymsg exit'
 bindsym $mod+Escape exec swaylock -f -c 000000
+bindsym $mod+space input "type:keyboard" xkb_switch_layout next
 
 ### Focus & Movement
 bindsym $mod+$left focus left
@@ -82,7 +89,7 @@ bindsym $mod+w layout tabbed
 bindsym $mod+e layout toggle split
 bindsym $mod+f fullscreen
 bindsym $mod+Shift+space floating toggle
-bindsym $mod+space focus mode_toggle
+#bindsym $mod+space focus mode_toggle
 bindsym $mod+a focus parent
 
 ### Scratchpad

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+
+data=$(nvidia-smi --query-gpu=utilization.gpu,memory.used,memory.total,power.draw --format=csv,noheader,nounits 2>/dev/null)
+if [ -z "$data" ]; then
+	printf '{"text":"GPU --","tooltip":"NVIDIA GPU unavailable"}\n'
+	exit 0
+fi
+
+IFS=',' read -r util mem_used mem_total power <<< "$data"
+util=$(echo "$util" | xargs)
+mem_used=$(echo "$mem_used" | xargs)
+mem_total=$(echo "$mem_total" | xargs)
+power=$(echo "$power" | xargs)
+
+mem_used_g=$(awk -v m="$mem_used" 'BEGIN { printf "%.1f", m / 1024 }')
+mem_total_g=$(awk -v m="$mem_total" 'BEGIN { printf "%.0f", m / 1024 }')
+
+icon=$(printf '%b' '\U000f0fb2')
+printf '{"text":"%s%% <span size=\x27x-large\x27>%s</span>","tooltip":"RTX 5070 Ti\\nLoad : %s%%\\nVRAM : %s / %s GiB\\nPower: %s W"}\n' \
+	"$util" "$icon" "$util" "$mem_used_g" "$mem_total_g" "$power"
+
