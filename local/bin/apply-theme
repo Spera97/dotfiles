@@ -3,7 +3,7 @@ set -e
 
 source "$HOME/.config/theme/colors.env"
 
-mkdir -p "$HOME/.config/kitty" "$HOME/.config/fuzzel" "$HOME/.config/sway" "$HOME/.config/waybar" "$HOME/.config/nvim" "$HOME/.config/qutebrowser"
+mkdir -p "$HOME/.config/kitty" "$HOME/.config/fuzzel" "$HOME/.config/sway" "$HOME/.config/waybar" "$HOME/.config/nvim" "$HOME/.config/qutebrowser" "$HOME/.config/gtk-3.0" "$HOME/.config/mako"
 
 # 1. Kitty theme file
 cat << EOF > "$HOME/.config/kitty/current-theme.conf"
@@ -43,7 +43,7 @@ cat << EOF > "$HOME/.config/fuzzel/fuzzel.ini"
 [main]
 font=${FONT}:size=${FONT_SIZE}
 prompt="❯ "
-icon-theme=hicolor
+icon-theme=Papirus-Dark
 width=45
 lines=12
 horizontal-pad=16
@@ -73,6 +73,7 @@ cat << EOF > "$HOME/.config/sway/theme.conf"
 font pango:${FONT} 10
 default_border pixel ${BORDER_WIDTH}
 corner_radius ${RADIUS}
+gaps inner ${GAPS}
 
 # class                 border         backgr.   text          indicator      child_border
 client.focused          #${ACCENT}     #${BG}    #${FG_BRIGHT} #${BRIGHT_BLUE} #${ACCENT}
@@ -170,6 +171,9 @@ cat << EOF > "$HOME/.config/qutebrowser/theme.py"
 c.fonts.default_family = "${FONT}"
 c.fonts.default_size = "${FONT_SIZE}pt"
 
+# Default file browser
+c.qt.args = ["xdg-desktop-portal"]
+
 # Statusbar
 c.colors.statusbar.normal.bg = "#${BG}"
 c.colors.statusbar.normal.fg = "#${FG}"
@@ -222,9 +226,104 @@ c.colors.webpage.preferred_color_scheme = "dark"
 c.colors.webpage.bg = "#${BG}"
 EOF
 
+# 9. GTK-3.0 (Thunar + XDG File Picker with translucency)
+BG_R=$((16#${BG:0:2}))
+BG_G=$((16#${BG:2:2}))
+BG_B=$((16#${BG:4:2}))
+BG_RGBA="rgba(${BG_R}, ${BG_G}, ${BG_B}, 0.85)"
+SIDEBAR_RGBA="rgba(${BG_R}, ${BG_G}, ${BG_B}, 0.92)"
+
+cat << EOF > "$HOME/.config/gtk-3.0/settings.ini"
+[Settings]
+gtk-application-prefer-dark-theme=1
+gtk-theme-name=Adwaita-dark
+gtk-icon-theme-name=Papirus-Dark
+gtk-font-name=${FONT} ${FONT_SIZE}
+gtk-cursor-theme-size=24
+EOF
+
+cat << EOF > "$HOME/.config/gtk-3.0/gtk.css"
+window,
+window.background,
+dialog,
+messagedialog,
+filechooser,
+.thunar {
+    background-color: ${BG_RGBA};
+    color: #${FG};
+    font-family: "${FONT}", sans-serif;
+    font-size: ${FONT_SIZE}px;
+}
+scrolledwindow,
+viewport,
+.thunar view,
+.thunar iconview,
+.thunar treeview,
+filechooser box,
+fileshooser paned {
+    background-color: transparent;
+    color: #${FG};
+}
+
+.thunar .sidebar,
+placessidebar,
+placessidebar list,
+headerbar,
+toolbar,
+menubar {
+    background-color: ${SIDEBAR_RGBA};
+    color: #${FG_BRIGHT};
+    border-color: #${BRIGHT_BLACK};
+}
+
+row:selected,
+view:selected,
+iconview:selected,
+treeview.view:selected,
+placessidebar row:selected {
+    background-color: #${ACCENT};
+    color: #${BG};
+    border-radius: ${RADIUS}px;
+}
+
+entry,
+button {
+    background-color: rgba(${BG_R}, ${BG_G}, ${BG_B}, 0.95);
+    color: #${FG_BRIGHT};
+    border: 1px solid #${BRIGHT_BLACK};
+    border-radius: ${RADIUS}px;
+}
+
+button:hover,
+entry:focus {
+    border-color: #${ACCENT};
+}
+EOF
+
+# 10. Mako notification daemon
+cat << EOF > "$HOME/.config/mako/config"
+font=${FONT} ${FONT_SIZE}
+background-color=#${BG}dd
+text-color=#${FG_BRIGHT}
+border-color=#${ACCENT}
+border-size=${BORDER_WIDTH}
+border-radius=${RADIUS}
+padding=12
+margin=12
+width=340
+default-timeout=4000
+icons=1
+icon-path=/usr/share/icons/Papirus-Dark
+
+[urgency=high]
+border-color=#${RED}
+default-timeout=0
+EOF
+
 # Reload live sessions
 swaymsg reload >/dev/null 2>&1 || true
 killall -SIGUSR1 kitty 2>/dev/null || true
+makoctl reload >/dev/null 2>&1 || true
 
 echo "Theme applied!"
 

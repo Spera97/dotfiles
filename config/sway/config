@@ -28,6 +28,9 @@ input "type:keyboard" {
 	xkb_variant ",latin,"
 }
 
+input * {
+	xkb_numlock enable
+}
 
 ### Basics
 bindsym $mod+Return exec $term
@@ -83,7 +86,7 @@ bindsym $mod+Shift+0 move container to workspace number 10
 
 ### Layout
 bindsym $mod+b splith
-bindsym $mod+v splitv
+bindsym $mod+n splitv
 bindsym $mod+s layout stacking
 bindsym $mod+w layout tabbed
 bindsym $mod+e layout toggle split
@@ -126,7 +129,11 @@ bindsym --locked XF86AudioStop exec playerctl stop
 bindsym --locked XF86MonBrightnessDown exec brightnessctl set 5%-
 bindsym --locked XF86MonBrightnessUp exec brightnessctl set 5%+
 
-bindsym Print exec sh -c 'mkdir -p "$HOME/Pictures/Screenshots" && grim -g "$(slurp)" "$HOME/Pictures/Screenshots/$(date +%Y%m%d%H%M%S).png"'
+# clipboard history for text and imgs, screenthotting
+exec wl-paste --type text --watch cliphist store
+exec wl-paste --type image --watch cliphist store
+bindsym Print exec sh -c 'mkdir -p "$HOME/Pictures/Screenshots" && file="$HOME/pictures/Screenthost/$(date +%Y%m%d%H%M%S).png" && grim -g "$(slurp)" - | tee "$file" | wl-copy -t image/png'
+bindsym $mod+v exec ~/.local/bin/clip-pick
 
 ### Bar & Window Rules
 bar {
@@ -136,8 +143,16 @@ bar {
 # floating_wifi app id for popup menus
 for_window [app_id="floating_wifi"] floating enable, resize set 620 px 520 px, move position center
 
-#transparent browser
+# transparent browser
 for_window [app_id="org.qutebrowser.qutebrowser"] opacity 0.9
+
+# transparent file manager
+for_window [app_id="thunar"] opacity 0.7, floating enable, resize set 950 650
+for_window [app_id="xdg-desktop-portal-gtk"] opacity 0.7, floating enable, resize set 950 650
+
+# notif daemon
+exec mako
+
 
 include /etc/sway/config.d/*
 include ~/.config/sway/theme.conf

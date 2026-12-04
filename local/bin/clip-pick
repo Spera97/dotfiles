@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+
+selection=$(cliphist list | fuzzel --dmenu --prompt "Clipboard: ")
+[ -z "$selection" ] && exit 0
+
+printf '%s\n' "$selection" | cliphist decode | wl-copy
+
+# Wait briefly so Fuzzel closes and focus returns to the target window
+sleep 0.08
+
+app_id=$(swaymsg -t get_tree | jq -r '.. | select(.focused? == true) | .app_id // .window_properties.class // ""')
+
+case "${app_id,,}" in
+    kitty|foot|alacritty|wezterm|org.wezfurlong.wezterm)
+        wtype -M ctrl -M shift -k v -m shift -m ctrl
+        ;;
+    *)
+        wtype -M ctrl -k v -m ctrl
+        ;;
+esac
