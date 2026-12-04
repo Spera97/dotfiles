@@ -1,21 +1,74 @@
 #!/usr/bin/env bash
 
-data=$(nvidia-smi --query-gpu=utilization.gpu,memory.used,memory.total,power.draw --format=csv,noheader,nounits 2>/dev/null)
-if [ -z "$data" ]; then
-	printf '{"text":"GPU --","tooltip":"NVIDIA GPU unavailable"}\n'
-	exit 0
+icon=$(printf '%b' '\U000f0fb2')
+
+# 1. NVIDIA GPU
+if command -v nvidia-smi >/dev/null 2>&1; then
+	data=$(nvidia-smi --query-gpu=name,utilization.gpu,memory.used,memory.total,power.draw --format=csv,noheader,nounits 2>/dev/null | head -n1)
+	if [ -n "$data" ]; then
+		IFS=',' read -r name util mem_used mem_total power <<< "$data"
+		name=$(echo "$name" | xargs | sed -E 's/^NVIDIA (GeForce )?//')
+		util=$(echo "$util" | xargs)
+		mem_used=$(echo "$mem_used" | xargs)
+		mem_total=$(echo "$mem_total" | xargs)
+		power=$(echo "$power" | xargs)
+
+		mem_used_g=$(awk -v m="$mem_used" 'BEGIN { printf "%.1f", m / 1024 }')
+		mem_total_g=$(awk -v m="$mem_total" 'BEGIN { printf "%.0f", m / 1024 }')
+
+		printf '{"text":"%s%% <span size=\x27x-large\x27>%s</span>","tooltip":"%s\\nLoad : %s%%\\nVRAM : %s / %s GiB\\nPower: %s W"}\n' \
+			"$util" "$icon" "$name" "$util" "$mem_used_g" "$mem_total_g" "$power"
+		exit 0
+	fi
 fi
 
-IFS=',' read -r util mem_used mem_total power <<< "$data"
-util=$(echo "$util" | xargs)
-mem_used=$(echo "$mem_used" | xargs)
-mem_total=$(echo "$mem_total" | xargs)
-power=$(echo "$power" | xargs)
+# 2. AMD / Intel DRM GPU fallback (for laptops / iGPUs)
+for card in /sys/class/drm/card[0-9]*; do
+	dev="$card/device"
+	[ -d "$dev" ] || continue
+	vendor=$(cat "$dev/vendor" 2>/dev/null)
+	slot=$(basename "$(readlink -f "$dev")")
+	gpu_name=$(lspci -s "$slot" 2>/dev/null | sed -E 's/.*: //; s/ \(rev .*//; s/^Intel Corporation //; s/^Advanced Micro Devices, Inc\. \[AMD\/ATI\] //; s/Integrated Graphics Controller/iGPU/')
+	[ -z "$gpu_name" ] && gpu_name="GPU"
 
-mem_used_g=$(awk -v m="$mem_used" 'BEGIN { printf "%.1f", m / 1024 }')
-mem_total_g=$(awk -v m="$mem_total" 'BEGIN { printf "%.0f", m / 1024 }')
+	# AMD (0x1002)
+	if [ "$vendor" = "0x1002" ] && [ -r "$dev/gpu_busy_percent" ]; then
+		util=$(cat "$dev/gpu_busy_percent" 2>/dev/null)
+		vram_used=$(cat "$dev/mem_info_vram_used" 2>/dev/null)
+		vram_tot=$(cat "$dev/mem_info_vram_total" 2>/dev/null)
+		pwr_uw=$(cat "$dev"/hwmon/hwmon*/power1_average 2>/dev/null | head -n1)
 
-icon=$(printf '%b' '\U000f0fb2')
-printf '{"text":"%s%% <span size=\x27x-large\x27>%s</span>","tooltip":"RTX 5070 Ti\\nLoad : %s%%\\nVRAM : %s / %s GiB\\nPower: %s W"}\n' \
-	"$util" "$icon" "$util" "$mem_used_g" "$mem_total_g" "$power"
+		tooltip="${gpu_name}\\nLoad : ${util}%"
+		if [ -n "$vram_used" ] && [ -n "$vram_tot" ] && [ "$vram_tot" -gt 0 ]; then
+			vu=$(awk -v b="$vram_used" 'BEGIN { printf "%.1f", b / 1073741824 }')
+			vt=$(awk -v b="$vram_tot" 'BEGIN { printf "%.1f", b / 1073741824 }')
+			tooltip="${tooltip}\\nVRAM : ${vu} / ${vt} GiB"
+		fi
+		if [ -n "$pwr_uw" ]; then
+			pw=$(awk -v u="$pwr_uw" 'BEGIN { printf "%.1f", u / 1000000 }')
+			tooltip="${tooltip}\\nPower: ${pw} W"
+		fi
 
+		printf '{"text":"%s%% <span size=\x27x-large\x27>%s</span>","tooltip":"%s"}\n' \
+			"$util" "$icon" "$tooltip"
+		exit 0
+	fi
+
+	# Intel (0x8086)
+	if [ "$vendor" = "0x8086" ]; then
+		cur_mhz=$(cat "$card/gt_cur_freq_mhz" "$dev/tile0/gt0/freq0/cur_freq" 2>/dev/null | head -n1)
+		max_mhz=$(cat "$card/gt_max_freq_mhz" "$dev/tile0/gt0/freq0/max_freq" 2>/dev/null | head -n1)
+		if [ -n "$cur_mhz" ] && [ -n "$max_mhz" ] && [ "$max_mhz" -gt 0 ]; then
+			util=$(awk -v c="$cur_mhz" -v m="$max_mhz" 'BEGIN { p=int(c*100/m + 0.5); if (p>100) p=100; print p }')
+			tooltip="${gpu_name}\\nClock: ${cur_mhz} / ${max_mhz} MHz"
+			printf '{"text":"%s%% <span size=\x27x-large\x27>%s</span>","tooltip":"%s"}\n' \
+				"$util" "$icon" "$tooltip"
+		else
+			printf '{"text":"iGPU <span size=\x27x-large\x27>%s</span>","tooltip":"%s"}\n' \
+				"$icon" "$gpu_name"
+		fi
+		exit 0
+	fi
+done
+
+printf '{"text":"-- <span size=\x27x-large\x27>%s</span>","tooltip":"No GPU detected"}\n' "$icon"

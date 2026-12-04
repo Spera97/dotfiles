@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+
+# Load theme colors dynamically
+THEME_FILE="${HOME}/.config/theme/colors.env"
+[ ! -f "$THEME_FILE" ] && THEME_FILE="${HOME}/dotfiles/config/theme/colors.env"
+# shellcheck source=/dev/null
+[ -f "$THEME_FILE" ] && source "$THEME_FILE"
+
+RED="${RED:-ff2f2f}"
+FG_BRIGHT="${FG_BRIGHT:-eaf4f4}"
+
+# Waybar is 30px height + 2px bottom border = 32px, flush right (x-margin=0)
+FUZZEL_BASE=(
+	fuzzel --dmenu
+	--anchor=top-right
+	--x-margin=0
+	--y-margin=0
+	--hide-prompt
+	--lines=5
+	--width=18
+)
+
+MENU_ITEMS=$'    Log Out\n    Lock\n    Sleep\n    Reboot\n    Power Off'
+
+run_action() {
+	case "$1" in
+		*"Log Out")   swaymsg exit ;;
+		*"Lock")      ~/.local/bin/cube-lock ;;
+		*"Sleep")     systemctl suspend ;;
+		*"Reboot")    systemctl reboot ;;
+	esac
+}
+
+show_normal() {
+	local choice
+	choice=$(printf '%s\n' "$MENU_ITEMS" | "${FUZZEL_BASE[@]}") || exit 0
+	case "$choice" in
+		*"Power Off") show_armed ;;
+		*)            run_action "$choice" ;;
+	esac
+}
+
+show_armed() {
+	local choice
+	choice=$(printf '%s\n' "$MENU_ITEMS" | "${FUZZEL_BASE[@]}" \
+		--select-index=4 \
+		--selection-color="${RED}ff" \
+		--selection-text-color="${FG_BRIGHT}ff" \
+		--border-color="${RED}ff")
+	local status=$?
+	# Esc or clicking outside returns to the unarmed popup
+	if [ "$status" -ne 0 ] || [ -z "$choice" ]; then
+		show_normal
+		return
+	fi
+	case "$choice" in
+		*"Power Off") systemctl poweroff ;;
+		*)            run_action "$choice" ;;
+	esac
+}
+
+show_normal

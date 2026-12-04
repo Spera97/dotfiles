@@ -4,8 +4,8 @@ set $left h
 set $down j
 set $up k
 set $right l
-set $term kitty
-set $menu fuzzel
+set $term env QT_QPA_PLATFORMTHEME=qt6ct kitty
+set $menu env QT_QPA_PLATFORMTHEME=qt6ct fuzzel
 
 ### Output(background image)
 #output "*" bg "$HOME/Pictures/Wallpapers/desktop.jpg" fill
@@ -132,7 +132,7 @@ bindsym --locked XF86MonBrightnessUp exec brightnessctl set 5%+
 # clipboard history for text and imgs, screenthotting
 exec wl-paste --type text --watch cliphist store
 exec wl-paste --type image --watch cliphist store
-bindsym Print exec sh -c 'mkdir -p "$HOME/Pictures/Screenshots" && file="$HOME/pictures/Screenthost/$(date +%Y%m%d%H%M%S).png" && grim -g "$(slurp)" - | tee "$file" | wl-copy -t image/png'
+bindsym Print exec sh -c 'mkdir -p "$HOME/Pictures/Screenshots" && file="$HOME/Pictures/Screenshots/$(date +%Y%m%d%H%M%S).png" && grim -g "$(slurp)" - | tee "$file" | wl-copy -t image/png'
 bindsym $mod+v exec ~/.local/bin/clip-pick
 
 ### Bar & Window Rules
@@ -145,10 +145,14 @@ for_window [app_id="floating_wifi"] floating enable, resize set 620 px 520 px, m
 
 # transparent browser
 for_window [app_id="org.qutebrowser.qutebrowser"] opacity 0.9
+# also thunar for all Qt apps
+#exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP=sway QT_QPA_PLATFORMTHEME=gtk3
+exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP=sway QT_QPA_PLATFORMTHEME=qt6ct
+
 
 # transparent file manager
-for_window [app_id="thunar"] opacity 0.7, floating enable, resize set 950 650
-for_window [app_id="xdg-desktop-portal-gtk"] opacity 0.7, floating enable, resize set 950 650
+for_window [app_id="thunar"] floating enable, resize set 950 650
+for_window [app_id="xdg-desktop-portal-gtk"] floating enable, resize set 950 650
 
 # notif daemon
 exec mako

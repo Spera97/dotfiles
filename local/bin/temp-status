@@ -18,43 +18,88 @@ read_temp() {
 	[ -n "$val" ] && awk -v v="$val" 'BEGIN { printf "%.0f", v / 1000 }'
 }
 
-find_hwmon_by_name() {
-	local target="$1"
+find_hwmon_by_glob() {
+	local pattern="$1"
 	for d in /sys/class/hwmon/hwmon*; do
-		if [ "$(cat "$d/name" 2>/dev/null)" = "$target" ]; then
-			echo "$d"
-			return
-		fi
+		local name
+		name=$(cat "$d/name" 2>/dev/null)
+		case "$name" in
+			$pattern) echo "$d"; return ;;
+		esac
 	done
 }
 
-k10=$(find_hwmon_by_name "k10temp")
-nvme=$(find_hwmon_by_name "nvme")
-chipset=$(find_hwmon_by_name "prom21_xhci")
-wifi=$(find_hwmon_by_name "mt7925_phy0")
-eth=$(find_hwmon_by_name "r8169_0_800:00")
+# 1. CPU Sensor & Model
+cpu_name=$(awk -F': ' '/model name/ {print $2; exit}' /proc/cpuinfo | sed -E 's/^(AMD|Intel\(R\)) //; s/ Core\(TM\)//; s/ [0-9]+-Core Processor//; s/ CPU @.*//')
+[ -z "$cpu_name" ] && cpu_name="CPU"
 
-cpu_t=$([ -n "$k10" ] && read_temp "$k10/temp1_input")
-cpu_ccd=$([ -n "$k10" ] && read_temp "$k10/temp3_input")
-ssd_t=$([ -n "$nvme" ] && read_temp "$nvme/temp1_input")
-ssd_ctrl=$([ -n "$nvme" ] && read_temp "$nvme/temp2_input")
-mb_t=$([ -n "$chipset" ] && read_temp "$chipset/temp1_input")
-wifi_t=$([ -n "$wifi" ] && read_temp "$wifi/temp1_input")
-eth_t=$([ -n "$eth" ] && read_temp "$eth/temp1_input")
+cpu_hwmon=$(find_hwmon_by_glob "k10temp")
+[ -z "$cpu_hwmon" ] && cpu_hwmon=$(find_hwmon_by_glob "coretemp")
+[ -z "$cpu_hwmon" ] && cpu_hwmon=$(find_hwmon_by_glob "zenpower")
 
-ram_temps=()
-for d in /sys/class/hwmon/hwmon*; do
-	if [ "$(cat "$d/name" 2>/dev/null)" = "spd5118" ]; then
-		t=$(read_temp "$d/temp1_input")
-		[ -n "$t" ] && ram_temps+=("$t")
+cpu_t=$([ -n "$cpu_hwmon" ] && read_temp "$cpu_hwmon/temp1_input")
+cpu_die=$([ -n "$cpu_hwmon" ] && [ -r "$cpu_hwmon/temp3_input" ] && read_temp "$cpu_hwmon/temp3_input")
+
+# 2. GPU Sensor & Model
+gpu_name=""; gpu_t=""
+if command -v nvidia-smi >/dev/null 2>&1; then
+	gpu_raw=$(nvidia-smi --query-gpu=name,temperature.gpu --format=csv,noheader,nounits 2>/dev/null | head -n1)
+	if [ -n "$gpu_raw" ]; then
+		gpu_name=$(echo "${gpu_raw%%,*}" | xargs | sed -E 's/^NVIDIA (GeForce )?//')
+		gpu_t=$(echo "${gpu_raw#*,}" | awk '{printf "%.0f", $1}')
 	fi
-done
-ram_t="${ram_temps[0]}"
-if [ -n "${ram_temps[1]}" ] && [ "${ram_temps[1]}" -gt "${ram_t:-0}" ] 2>/dev/null; then
-	ram_t="${ram_temps[1]}"
+fi
+if [ -z "$gpu_t" ]; then
+	amd_hwmon=$(find_hwmon_by_glob "amdgpu")
+	if [ -n "$amd_hwmon" ]; then
+		gpu_t=$(read_temp "$amd_hwmon/temp1_input")
+		gpu_name="AMD GPU"
+	fi
 fi
 
-gpu_t=$(nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader 2>/dev/null | awk '{printf "%.0f", $1}')
+# 3. SSD Sensor & Model
+ssd_hwmon=$(find_hwmon_by_glob "nvme")
+[ -z "$ssd_hwmon" ] && ssd_hwmon=$(find_hwmon_by_glob "drivetemp")
+ssd_t=$([ -n "$ssd_hwmon" ] && read_temp "$ssd_hwmon/temp1_input")
+ssd_ctrl=$([ -n "$ssd_hwmon" ] && [ -r "$ssd_hwmon/temp2_input" ] && read_temp "$ssd_hwmon/temp2_input")
+ssd_name=$(cat /sys/class/block/nvme0n1/device/model /sys/class/block/sda/device/model 2>/dev/null | head -n1 | xargs)
+[ -z "$ssd_name" ] && ssd_name="SSD"
+
+# 4. Motherboard / ACPI Sensor & Model
+mb_hwmon=$(find_hwmon_by_glob "prom21_xhci")
+[ -z "$mb_hwmon" ] && mb_hwmon=$(find_hwmon_by_glob "nct*")
+[ -z "$mb_hwmon" ] && mb_hwmon=$(find_hwmon_by_glob "it87*")
+[ -z "$mb_hwmon" ] && mb_hwmon=$(find_hwmon_by_glob "acpitz")
+mb_t=$([ -n "$mb_hwmon" ] && read_temp "$mb_hwmon/temp1_input")
+mb_name=$(cat /sys/class/dmi/id/board_name 2>/dev/null | xargs)
+[ -z "$mb_name" ] && mb_name="Board"
+
+# 5. RAM Sensors (DDR4/DDR5 DIMMs)
+ram_temps=()
+for d in /sys/class/hwmon/hwmon*; do
+	case "$(cat "$d/name" 2>/dev/null)" in
+		spd5118|jc42)
+			t=$(read_temp "$d/temp1_input")
+			[ -n "$t" ] && ram_temps+=("$t")
+			;;
+	esac
+done
+ram_t=""
+for t in "${ram_temps[@]}"; do
+	if [ -z "$ram_t" ] || [ "$t" -gt "$ram_t" ] 2>/dev/null; then
+		ram_t="$t"
+	fi
+done
+
+# 6. Network Sensors (Wi-Fi / Ethernet)
+wifi_hwmon=$(find_hwmon_by_glob "*_phy*")
+[ -z "$wifi_hwmon" ] && wifi_hwmon=$(find_hwmon_by_glob "iwlwifi*")
+wifi_t=$([ -n "$wifi_hwmon" ] && read_temp "$wifi_hwmon/temp1_input")
+
+eth_hwmon=$(find_hwmon_by_glob "r8169*")
+[ -z "$eth_hwmon" ] && eth_hwmon=$(find_hwmon_by_glob "igc*")
+[ -z "$eth_hwmon" ] && eth_hwmon=$(find_hwmon_by_glob "e1000e*")
+eth_t=$([ -n "$eth_hwmon" ] && read_temp "$eth_hwmon/temp1_input")
 
 # Collect valid (label:temp) pairs for Min/Max and Expanded views
 entries=()
@@ -95,7 +140,36 @@ else
 	text="${max_label}: ${max_val}°C  ${min_label}: ${min_val}°C"
 fi
 
-tooltip="CPU (9800X3D) : ${cpu_t:---}°C (Die: ${cpu_ccd:---}°C)\nGPU (5070 Ti) : ${gpu_t:---}°C\nSSD (KC3000)  : ${ssd_t:---}°C (Ctrl: ${ssd_ctrl:---}°C)\nMB (B850)     : ${mb_t:---}°C\nDDR5 RAM      : ${ram_temps[0]:---}°C / ${ram_temps[1]:---}°C\nWi-Fi / LAN   : ${wifi_t:---}°C / ${eth_t:---}°C\n\nClick to expand/collapse on bar"
+# Build dynamic tooltip lines
+lines=()
+if [ -n "$cpu_t" ]; then
+	die_str=$([ -n "$cpu_die" ] && echo " (Die: ${cpu_die}°C)")
+	lines+=("CPU (${cpu_name}): ${cpu_t}°C${die_str}")
+fi
+if [ -n "$gpu_t" ]; then
+	lines+=("GPU (${gpu_name}): ${gpu_t}°C")
+fi
+if [ -n "$ssd_t" ]; then
+	ctrl_str=$([ -n "$ssd_ctrl" ] && echo " (Ctrl: ${ssd_ctrl}°C)")
+	lines+=("SSD (${ssd_name}): ${ssd_t}°C${ctrl_str}")
+fi
+if [ -n "$mb_t" ]; then
+	lines+=("MB (${mb_name}): ${mb_t}°C")
+fi
+if [ "${#ram_temps[@]}" -gt 0 ]; then
+	ram_joined=$(IFS=" / "; echo "${ram_temps[*]/%/°C}")
+	lines+=("RAM: ${ram_joined}")
+fi
+if [ -n "$wifi_t" ] || [ -n "$eth_t" ]; then
+	lines+=("Wi-Fi / LAN: ${wifi_t:---}°C / ${eth_t:---}°C")
+fi
+lines+=("")
+lines+=("Click to expand/collapse on bar")
+
+tooltip=""
+for i in "${!lines[@]}"; do
+	[ "$i" -gt 0 ] && tooltip="${tooltip}\\n"
+	tooltip="${tooltip}${lines[$i]}"
+done
 
 printf '{"text":"%s","tooltip":"%s","class":"%s"}\n' "$text" "$tooltip" "$class"
-
