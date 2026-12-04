@@ -26,7 +26,7 @@ run_action() {
 	case "$1" in
 		*"Log Out")   swaymsg exit ;;
 		*"Lock")      ~/.local/bin/cube-lock ;;
-		*"Sleep")     systemctl suspend ;;
+		*"Sleep")     ~/.local/bin/cube-lock & sleep 0.3; systemctl suspend ;;
 		*"Reboot")    systemctl reboot ;;
 	esac
 }

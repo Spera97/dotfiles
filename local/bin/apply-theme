@@ -306,6 +306,18 @@ entry:focus {
 }
 EOF
 
+# 9b. GTK-4.0 (reuse GTK-3.0 + GTK4 notebook/popover/scale overrides)
+mkdir -p "$HOME/.config/gtk-4.0"
+cp "$HOME/.config/gtk-3.0/settings.ini" "$HOME/.config/gtk-4.0/settings.ini"
+cp "$HOME/.config/gtk-3.0/gtk.css" "$HOME/.config/gtk-4.0/gtk.css"
+cat << EOF >> "$HOME/.config/gtk-4.0/gtk.css"
+notebook, notebook > stack, list, row { background-color: transparent; color: #${CURSOR}; }
+notebook > header, popover, popover > contents { background-color: ${SIDEBAR_RGBA}; color: #${CURSOR}; border-color: #${BRIGHT_BLACK}; }
+notebook > header tab:checked { background-color: #${ACCENT}; color: #${BG}; border-radius: ${RADIUS}px; }
+scale trough { background-color: rgba(${BG_R}, ${BG_G}, ${BG_B}, 0.95); border: 1px solid #${BRIGHT_BLACK}; border-radius: ${RADIUS}px; }
+scale highlight { background-color: #${ACCENT}; border-radius: ${RADIUS}px; }
+EOF
+
 # 10. Mako notification daemon
 cat << EOF > "$HOME/.config/mako/config"
 font=${FONT} ${FONT_SIZE}

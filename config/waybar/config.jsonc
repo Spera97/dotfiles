@@ -33,6 +33,7 @@
         //"battery#bat2",
         "clock",
         "tray",
+	"battery",
         "custom/power"
     ],
     // Modules configuration
@@ -241,7 +242,7 @@
             "car": "",
             "default": ["", "", ""]
         },
-        "on-click": "pavucontrol"
+        "on-click": "~/.local/bin/audio-popup"
     },
     "custom/media": {
         "format": "{icon} {text}",

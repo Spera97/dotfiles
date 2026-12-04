@@ -143,6 +143,9 @@ bar {
 # floating_wifi app id for popup menus
 for_window [app_id="floating_wifi"] floating enable, resize set 620 px 520 px, move position center
 
+# floating audio popup
+for_window [app_id="org.pulseaudio.pavucontrol"] floating enable, resize 680 px 50 px, move position center
+
 # transparent browser
 for_window [app_id="org.qutebrowser.qutebrowser"] opacity 0.9
 # also thunar for all Qt apps
@@ -153,6 +156,7 @@ exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY SWAYSO
 # transparent file manager
 for_window [app_id="thunar"] floating enable, resize set 950 650
 for_window [app_id="xdg-desktop-portal-gtk"] floating enable, resize set 950 650
+
 
 # notif daemon
 exec mako

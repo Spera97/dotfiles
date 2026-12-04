@@ -34,6 +34,7 @@ link_file "$DOTFILES_DIR/local/bin/mem-status" "$HOME/.local/bin/mem-status"
 link_file "$DOTFILES_DIR/local/bin/cube-lock" "$HOME/.local/bin/cube-lock"
 link_file "$DOTFILES_DIR/local/bin/clip-pick" "$HOME/.local/bin/clip-pick"
 link_file "$DOTFILES_DIR/local/bin/power-menu" "$HOME/.local/bin/power-menu"
+link_file "$DOTFILES_DIR/local/bin/audio-popup" "$HOME/.local/bin/audio-popup"
 
 # 2.5 Sylink media resources
 #link_file "$DOTFILES_DIR/res/desktop.jpg" "$HOME/Pictures/Wallpapers/desktop.jpg"
