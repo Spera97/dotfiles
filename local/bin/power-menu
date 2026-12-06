@@ -27,7 +27,6 @@ run_action() {
 		*"Log Out")   swaymsg exit ;;
 		*"Lock")      ~/.local/bin/cube-lock ;;
 		*"Sleep")     ~/.local/bin/cube-lock & sleep 0.3; systemctl suspend ;;
-		*"Reboot")    systemctl reboot ;;
 	esac
 }
 
@@ -35,6 +34,7 @@ show_normal() {
 	local choice
 	choice=$(printf '%s\n' "$MENU_ITEMS" | "${FUZZEL_BASE[@]}") || exit 0
 	case "$choice" in
+		*"Reboot")    show_armed ;;
 		*"Power Off") show_armed ;;
 		*)            run_action "$choice" ;;
 	esac
@@ -54,6 +54,7 @@ show_armed() {
 		return
 	fi
 	case "$choice" in
+		*"Reboot")    systemctl reboot ;;
 		*"Power Off") systemctl poweroff ;;
 		*)            run_action "$choice" ;;
 	esac

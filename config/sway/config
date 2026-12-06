@@ -165,4 +165,7 @@ exec mako
 include /etc/sway/config.d/*
 include ~/.config/sway/theme.conf
 
+assign [class="steam_app_1222700" title="A Way Out.*"] workspace 4
+for_window [class="steam_app_1222700" title="A Way Out.*"] focus, fullscreen enable
+for_window [class="steam_app_1222700" title="^$"] floating enable, resize set 900 700, move position center
 
