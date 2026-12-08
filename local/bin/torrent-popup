@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+
+FLAG="/tmp/torrent-popup-open"
+
+if [ -f "$FLAG" ]; then
+    rm -f "$FLAG"
+    swaymsg '[app_id="floating_torrent"] kill' >/dev/null 2>&1
+    pkill -RTMIN+10 waybar
+    exit 0
+fi
+
+if ! systemctl --user is-active --quiet transmission-daemon; then
+    systemctl --user start transmission-daemon
+fi
+
+touch "$FLAG"
+pkill -RTMIN+10 waybar
+
+kitty --app-id floating_torrent \
+    -o confirm_os_window_close=0 \
+    -o remember_window_size=no \
+    -o initial_window_width=760 \
+    -o initial_window_height=540 \
+    -o window_padding_width=6 \
+    -e tremc
+
+if [ -f "$FLAG" ]; then
+    rm -f "$FLAG"
+    pkill -RTMIN+10 waybar
+fi
+

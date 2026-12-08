@@ -61,6 +61,7 @@ button:hover {
 #temperature,
 #pulseaudio,
 #custom-network,
+#custom-torrent,
 #custom-media,
 #tray,
 #mode,
@@ -164,6 +165,21 @@ button:hover {
 
 #custom-network {
     background-color: @blue;
+}
+
+#custom-torrent {
+    background-color: @accent;
+    color: @bg;
+}
+
+#custom-torrent.idle {
+    background-color: @bright_black;
+    color: @fg;
+}
+
+#custom-torrent.stopped {
+    background-color: @red;
+    color: @bg;
 }
 
 #custom-network.disconnected {

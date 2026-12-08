@@ -152,15 +152,12 @@ for_window [app_id="org.qutebrowser.qutebrowser"] opacity 0.9
 #exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP=sway QT_QPA_PLATFORMTHEME=gtk3
 exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP=sway QT_QPA_PLATFORMTHEME=qt6ct
 
-
 # transparent file manager
 for_window [app_id="thunar"] floating enable, resize set 950 650
 for_window [app_id="xdg-desktop-portal-gtk"] floating enable, resize set 950 650
 
-
 # notif daemon
 exec mako
-
 
 include /etc/sway/config.d/*
 include ~/.config/sway/theme.conf
@@ -169,3 +166,8 @@ assign [class="steam_app_1222700" title="A Way Out.*"] workspace 4
 for_window [class="steam_app_1222700" title="A Way Out.*"] focus, fullscreen enable
 for_window [class="steam_app_1222700" title="^$"] floating enable, resize set 900 700, move position center
 
+# floating_torrent app id for popup menu
+for_window [app_id="floating_torrent"] floating enable, resize set 760 px 540 px, move position center
+
+
+for_window [app_id="floating_editor"] floating enable, resize set 760 px 540 px, move position center

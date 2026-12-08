@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+target="${1:-}"
+[ -z "$target" ] && exit 1
+
+if ! systemctl --user is-active --quiet transmission-daemon; then
+    systemctl --user start transmission-daemon
+fi
+
+if transmission-remote -a "$target" >/dev/null 2>&1; then
+    name="$target"
+    if [[ "$target" == magnet:* ]]; then
+        dn=$(printf '%s\n' "$target" | sed -n 's/.*[?&]dn=\([^&]*\).*/\1/p')
+        [ -n "$dn" ] && name=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.unquote_plus(sys.argv[1]))' "$dn")
+    else
+        name=$(basename "$target")
+    fi
+    notify-send -a "Transmission" -i folder-download \
+        "Torrent Queued" \
+        "$name"
+else
+    notify-send -u critical -a "Transmission" -i dialog-error \
+        "Torrent Failed" \
+        "Could not add torrent to daemon"
+    exit 1
+fi

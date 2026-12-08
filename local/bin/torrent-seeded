@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ -n "${TR_TORRENT_ID:-}" ]; then
+    transmission-remote -t "$TR_TORRENT_ID" -r >/dev/null 2>&1 || true
+fi
+
+notify-send -a "Transmission" -i user-trash \
+    "Torrent Removed (2.0 Ratio Reached)" \
+    "${TR_TORRENT_NAME:-Seed goal completed}"

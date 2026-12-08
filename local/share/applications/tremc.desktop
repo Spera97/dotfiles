@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Torrents
+Comment=Manage torrents in terminal
+Exec=kitty -e tremc
+Icon=transmission
+Terminal=false
+Categories=Network;P2P;

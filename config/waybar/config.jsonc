@@ -24,6 +24,7 @@
         //"idle_inhibitor",
         "pulseaudio",
         "custom/network",
+	"custom/torrent",
         //"power-profiles-daemon",
         //"temperature",
         //"backlight",
@@ -37,22 +38,22 @@
         "custom/power"
     ],
     // Modules configuration
-    // "sway/workspaces": {
-    //     "disable-scroll": true,
-    //     "all-outputs": true,
-    //     "warp-on-scroll": false,
-    //     "format": "{name}: {icon}",
-    //     "format-icons": {
-    //         "1": "",
-    //         "2": "",
-    //         "3": "",
-    //         "4": "",
-    //         "5": "",
-    //         "urgent": "",
-    //         "focused": "",
-    //         "default": ""
-    //     }
-    // },
+     "sway/workspaces": {
+         "disable-scroll": true,
+         "all-outputs": true,
+         "warp-on-scroll": false,
+         "format": "{name}: {icon}",
+         "format-icons": {
+             "1": "",
+             "2": "",
+             "3": "",
+             "4": "",
+             "5": "",
+             "urgent": "",
+             "focused": "",
+             "default": ""
+         }
+     },
     "niri/workspaces": {
         "format": "{icon} {windows}",
         "format-window-separator": " ",
@@ -210,6 +211,14 @@
 	    "interval": 5,
 	    "signal": 8,
 	    "on-click": "~/.local/bin/wifi-popup"
+    },
+    "custom/torrent": {
+        "exec": "~/.local/bin/torrent-status",
+        "on-click": "~/.local/bin/torrent-popup",
+        "return-type": "json",
+        "interval": 5,
+        "signal": 10,
+        "format": "{}"
     },
     "custom/temp": {
 	    "exec": "~/.local/bin/temp-status",

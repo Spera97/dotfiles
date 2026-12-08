@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+notify-send -a "Transmission" -i folder-download \
+    "Torrent Completed" \
+    "${TR_TORRENT_NAME:-Download finished}"

@@ -29,6 +29,55 @@ for script in "$DOTFILES_DIR"/local/bin/*; do
 done
 link_file "$DOTFILES_DIR/local/share/theme-hooks" "$HOME/.local/share/theme-hooks"
 
+# 2.2 Symlink systemd user services, desktop entries & configure Transmission
+read -rp "Configure Transmission daemon, magnet handlers & settings? [y/N]: " ans_torrent
+if [[ "$ans_torrent" =~ ^[Yy]$ ]]; then
+    for unit in "$DOTFILES_DIR"/config/systemd/user/*; do
+        [ -f "$unit" ] || continue
+        link_file "$unit" "$HOME/.config/systemd/user/$(basename "$unit")"
+    done
+    
+    for app in "$DOTFILES_DIR"/local/share/applications/*.desktop; do
+        [ -f "$app" ] || continue
+        link_file "$app" "$HOME/.local/share/applications/$(basename "$app")"
+    done
+    
+    xdg-mime default torrent-handler.desktop x-scheme-handler/magnet application/x-bittorrent 2>/dev/null || true
+    gio mime x-scheme-handler/magnet torrent-handler.desktop 2>/dev/null || true
+    gio mime application/x-bittorrent torrent-handler.desktop 2>/dev/null || true
+    update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
+    
+    if command -v transmission-daemon >/dev/null 2>&1; then
+        mkdir -p "$HOME/Downloads/Torrents/.tmp"
+        systemctl --user daemon-reload
+        systemctl --user enable --now transmission-daemon
+        systemctl --user stop transmission-daemon
+    
+        python3 - << 'EOF'
+import json, os
+
+path = os.path.expanduser("~/.config/transmission-daemon/settings.json")
+with open(path, "r") as f:
+    cfg = json.load(f)
+
+cfg["download-dir"] = os.path.join(os.environ["HOME"], "Downloads", "Torrents")
+cfg["incomplete-dir"] = os.path.join(os.environ["HOME"], "Downloads", "Torrents", ".tmp")
+cfg["incomplete-dir-enabled"] = True
+cfg["ratio-limit"] = 2.0
+cfg["ratio-limit-enabled"] = True
+cfg["script-torrent-done-enabled"] = True
+cfg["script-torrent-done-filename"] = os.path.join(os.environ["HOME"], ".local", "bin", "torrent-done")
+cfg["script-torrent-done-seeding-enabled"] = True
+cfg["script-torrent-done-seeding-filename"] = os.path.join(os.environ["HOME"], ".local", "bin", "torrent-seeded")
+
+with open(path, "w") as f:
+    json.dump(cfg, f, indent=4)
+EOF
+
+        systemctl --user start transmission-daemon
+    fi
+fi
+
 # 2.5 Symlink media resources
 #link_file "$DOTFILES_DIR/res/desktop.jpg" "$HOME/Pictures/Wallpapers/desktop.jpg"
 

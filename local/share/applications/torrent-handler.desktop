@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Torrent Magnet Handler
+Exec=sh -c 'exec "$HOME/.local/bin/torrent-add" "%u"'
+MimeType=x-scheme-handler/magnet;application/x-bittorrent;
+Terminal=false
+

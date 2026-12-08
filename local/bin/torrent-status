@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+
+icon=$(printf '%b' '\U0000f076')
+
+if ! systemctl --user is-active --quiet transmission-daemon; then
+	printf '{"text":"<span size=\x27large\x27>%s</span> off","tooltip":"Transmission daemon stopped","class":"stopped"}\n' "$icon"
+	exit 0
+fi
+
+raw=$(transmission-remote -l 2>/dev/null) || {
+	printf '{"text":"<span size=\x27large\x27>%s</span> err","tooltip":"Cannot reach transmission-daemon","class":"stopped"}\n' "$icon"
+	exit 0
+}
+
+awk -v icon="$icon" '
+function trim(s) {
+	sub(/^[ \t\r\n]+/, "", s)
+	sub(/[ \t\r\n]+$/, "", s)
+	return s
+}
+
+function fmt_speed(kbps,    val) {
+	if (kbps <= 0) return "0 B/s"
+	if (kbps < 1) return sprintf("%.0f B/s", kbps * 1024)
+	if (kbps < 1024) return sprintf("%.1f KB/s", kbps)
+	val = kbps / 1024.0
+	if (val < 1024) return sprintf("%.1f MB/s", val)
+	return sprintf("%.2f GB/s", val / 1024.0)
+}
+
+function parse_bytes(str,    num, unit) {
+	num = str + 0
+	if (str ~ /TB/) return num * 1024 * 1024 * 1024
+	if (str ~ /GB/) return num * 1024 * 1024
+	if (str ~ /MB/) return num * 1024
+	if (str ~ /KB/) return num
+	return num / 1024.0
+}
+
+function fmt_eta(sec,    d, h, m) {
+	if (sec <= 0) return "∞"
+	if (sec < 60) return sprintf("%d sec", sec)
+	m = int(sec / 60)
+	if (m < 60) return sprintf("%d min", m)
+	h = int(m / 60)
+	m = m % 60
+	if (h < 24) return sprintf("%d hr %d min", h, m)
+	d = int(h / 24)
+	h = h % 24
+	return sprintf("%d d %d hr", d, h)
+}
+
+function json_escape(s) {
+	gsub(/\\/, "\\\\", s)
+	gsub(/"/, "\\\"", s)
+	return s
+}
+
+NR == 1 {
+	hdr = $0
+	cols[1] = "ID"; cols[2] = "Done"; cols[3] = "Have"; cols[4] = "ETA"
+	cols[5] = "Up"; cols[6] = "Down"; cols[7] = "Ratio"; cols[8] = "Status"; cols[9] = "Name"
+	for (i = 1; i <= 9; i++) {
+		pos[cols[i]] = index(hdr, cols[i])
+	}
+	# Right-aligned numeric columns span up to the end of their header label
+	end_done = pos["Done"] + length("Done") - 1
+	end_have = pos["Have"] + length("Have") - 1
+	end_up   = pos["Up"]   + length("Up")   - 1
+	end_down = pos["Down"] + length("Down") - 1
+	end_rat  = pos["Ratio"]+ length("Ratio")- 1
+	next
+}
+
+/^Sum:/ {
+	sum_up   = trim(substr($0, pos["Up"] - 6, 8)) + 0
+	sum_down = trim(substr($0, pos["Down"] - 6, 8)) + 0
+	next
+}
+
+{
+	id_str = trim(substr($0, 1, pos["ID"] + length("ID") - 1))
+	gsub(/\*/, "", id_str)
+	if (id_str !~ /^[0-9]+$/) next
+
+	done   = trim(substr($0, pos["Done"] - 4, 6))
+	gsub(/\./, "%", done)
+	have   = trim(substr($0, end_done + 1, end_have - end_done))
+	eta    = trim(substr($0, pos["ETA"], pos["Up"] - pos["ETA"] - 5))
+	up_v   = trim(substr($0, pos["ETA"] + 8, end_up - (pos["ETA"] + 8) + 1)) + 0
+	dn_v   = trim(substr($0, end_up + 1, end_down - end_up)) + 0
+	ratio  = trim(substr($0, end_down + 1, end_rat - end_down)) + 0
+	status = trim(substr($0, pos["Status"], pos["Name"] - pos["Status"]))
+	name   = trim(substr($0, pos["Name"]))
+
+	total_count++
+	tot_dn += dn_v
+	tot_up += up_v
+
+	if (status ~ /Downloading/ || status ~ /Up & Down/) {
+		dl_count++
+		line_txt = sprintf("[%s] | %s | Download ETA: %s", done, name, (eta != "" ? eta : "Unknown"))
+		tooltip = (tooltip == "" ? line_txt : tooltip "\\n" line_txt)
+	} else if (status ~ /Seeding/) {
+		ul_count++
+		have_kb = parse_bytes(have)
+		rem_kb = have_kb * (2.0 - ratio)
+		up_eta = (rem_kb <= 0) ? "Done" : fmt_eta(rem_kb / (up_v > 0 ? up_v : 0))
+		line_txt = sprintf("[%s] | %s | Upload ETA: %s", done, name, up_eta)
+		tooltip = (tooltip == "" ? line_txt : tooltip "\\n" line_txt)
+	}
+}
+
+END {
+	if (total_count == 0) {
+		text = sprintf("<span size=\x27large\x27>%s</span>", icon)
+		cls = "idle"
+		tooltip = "No torrents in queue"
+	} else {
+		text = sprintf("<span size=\x27large\x27>%s</span>", icon)
+		if (dl_count > 0) text = text sprintf(" D:%d", dl_count)
+		if (ul_count > 0) text = text sprintf(" U:%d", ul_count)
+		text = text sprintf(" ↓: %s ↑: %s", fmt_speed(tot_dn), fmt_speed(tot_up))
+		cls = (dl_count > 0 || ul_count > 0) ? "active" : "idle"
+		if (tooltip == "") tooltip = sprintf("%d queued/paused torrent(s)", total_count)
+	}
+
+	printf "{\"text\":\"%s\",\"tooltip\":\"%s\",\"class\":\"%s\"}\n", \
+		json_escape(text), json_escape(tooltip), cls
+}
+' <<< "$raw"
+
