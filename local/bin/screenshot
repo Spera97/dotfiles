@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Prevent overlapping screenshot instances if Print is pressed twice
+exec 9>/tmp/screenshot.lock
+flock -n 9 || exit 0
+
+OUT_DIR="${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots"
+mkdir -p "$OUT_DIR"
+FILE="$OUT_DIR/$(date +%Y%m%d%H%M%S).png"
+
+# Freeze screen, then run slurp -> grim -> file + clipboard, and clean up wayfreeze on exit/cancel
+wayfreeze --after-freeze-cmd '
+    geom=$(slurp) || { killall wayfreeze 2>/dev/null; exit 1; }
+    grim -g "$geom" - | tee "'"$FILE"'" | wl-copy -t image/png
+    notify-send -a "Screenshot" -t 2000 "Screenshot saved" "'"$(basename "$FILE")"'"
+    killall wayfreeze 2>/dev/null
+'
+

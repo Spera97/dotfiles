@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+while read -r session uid user _; do
+    state=$(loginctl show-session "$session" -p State --value 2>/dev/null || true)
+    type=$(loginctl show-session "$session" -p Type --value 2>/dev/null || true)
+    if [[ "$state" == "active" && "$type" == "wayland" ]]; then
+        user_home=$(getent passwd "$user" | cut -d: -f6)
+        script_path="$user_home/.local/bin/screenshot"
+
+        [[ -x "$script_path" ]] || exit 0
+
+        runtime_dir="/run/user/$uid"
+        wayland_sock=$(find "$runtime_dir" -maxdepth 1 -name 'wayland-[0-9]*' ! -name '*.lock' -printf '%f\n' | head -n1)
+        [[ -z "$wayland_sock" ]] && exit 0
+
+        exec systemd-run --machine="${user}@.host" --user --collect \
+            --setenv=WAYLAND_DISPLAY="$wayland_sock" \
+            "$script_path"
+    fi
+done < <(loginctl list-sessions --no-legend)
+

@@ -1,0 +1,11 @@
+git
+neovim
+man-db
+tree
+bat
+htop
+jq
+less
+usbutils
+openssh
+

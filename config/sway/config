@@ -132,7 +132,7 @@ bindsym --locked XF86MonBrightnessUp exec brightnessctl set 5%+
 # clipboard history for text and imgs, screenthotting
 exec wl-paste --type text --watch cliphist store
 exec wl-paste --type image --watch cliphist store
-bindsym Print exec sh -c 'mkdir -p "$HOME/Pictures/Screenshots" && file="$HOME/Pictures/Screenshots/$(date +%Y%m%d%H%M%S).png" && grim -g "$(slurp)" - | tee "$file" | wl-copy -t image/png'
+#bindsym Print exec sh -c 'mkdir -p "$HOME/Pictures/Screenshots" && file="$HOME/Pictures/Screenshots/$(date +%Y%m%d%H%M%S).png" && grim -g "$(slurp)" - | tee "$file" | wl-copy -t image/png'
 bindsym $mod+v exec ~/.local/bin/clip-pick
 
 ### Bar & Window Rules

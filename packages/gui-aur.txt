@@ -1,0 +1,4 @@
+swayfx
+wayfreeze-git
+triggerhappy
+

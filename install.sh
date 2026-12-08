@@ -78,6 +78,20 @@ EOF
     fi
 fi
 
+# 2.3 Configure triggerhappy global screenshot hotkey (if triggerhappy is installed)
+if command -v thd >/dev/null 2>&1; then
+    if [[ "$(readlink -f /usr/local/bin/thd-screenshot 2>/dev/null)" != "$DOTFILES_DIR/system/thd-screenshot" ]] || \
+       [[ "$(readlink -f /etc/triggerhappy/triggers.d/screenshot.conf 2>/dev/null)" != "$DOTFILES_DIR/system/screenshot.conf" ]]; then
+        sudo mkdir -p /usr/local/bin /etc/triggerhappy/triggers.d
+        sudo ln -sfn "$DOTFILES_DIR/system/thd-screenshot" /usr/local/bin/thd-screenshot
+        sudo ln -sfn "$DOTFILES_DIR/system/screenshot.conf" /etc/triggerhappy/triggers.d/screenshot.conf
+        echo "Linked triggerhappy screenshot configs"
+    fi
+    if ! systemctl is-enabled --quiet triggerhappy.service; then
+        sudo systemctl enable --now triggerhappy.service
+    fi
+fi
+
 # 2.5 Symlink media resources
 #link_file "$DOTFILES_DIR/res/desktop.jpg" "$HOME/Pictures/Wallpapers/desktop.jpg"
 
