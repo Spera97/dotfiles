@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Penrose
+Description=Penrose animated boot splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/penrose
+ScriptFile=/usr/share/plymouth/themes/penrose/penrose.script
