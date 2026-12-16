@@ -133,6 +133,9 @@ bindsym --locked XF86MonBrightnessUp exec brightnessctl set 5%+
 exec wl-paste --type text --watch cliphist store
 exec wl-paste --type image --watch cliphist store
 #bindsym Print exec sh -c 'mkdir -p "$HOME/Pictures/Screenshots" && file="$HOME/Pictures/Screenshots/$(date +%Y%m%d%H%M%S).png" && grim -g "$(slurp)" - | tee "$file" | wl-copy -t image/png'
+# actualy consuming print so that triggerhappy sees it but focused windows (terminal) do not see it
+bindsym Print exec /usr/bin/true
+
 bindsym $mod+v exec ~/.local/bin/clip-pick
 
 ### Bar & Window Rules
