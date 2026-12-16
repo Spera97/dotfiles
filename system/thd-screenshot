@@ -14,9 +14,11 @@ while read -r session uid user _; do
         wayland_sock=$(find "$runtime_dir" -maxdepth 1 -name 'wayland-[0-9]*' ! -name '*.lock' -printf '%f\n' | head -n1)
         [[ -z "$wayland_sock" ]] && exit 0
 
-        exec systemd-run --machine="${user}@.host" --user --collect \
-            --setenv=WAYLAND_DISPLAY="$wayland_sock" \
-            "$script_path"
+	export HOME="$user_home"
+	export XDG_RUNTIME_DIR="$runtime_dir"
+	export WAYLAND_DISPLAY="$wayland_sock"
+	export DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime_dir/bus"
+	exec "$script_path"
     fi
 done < <(loginctl list-sessions --no-legend)
 

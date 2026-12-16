@@ -21,7 +21,7 @@ config.bind("=", "zoom-in")
 config.bind("+", "zoom")
 
 c.tabs.position = "left"
-c.tabs.width = "15%"
+c.tabs.width = "5%"
 
 c.editor.command = [
         "kitty",
