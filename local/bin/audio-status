@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# waybar custom/audio — pill status. Emits {"text","tooltip","class"}.
+# Colors come from waybar CSS via the "class" field (theme-hooks/waybar.sh).
+
+json_escape() {
+	local s=$1
+	s=${s//\\/\\\\}
+	s=${s//\"/\\\"}
+	printf '%s' "$s"
+}
+
+class="normal"
+text=" ♪ "
+tooltip="Queue empty"
+
+if ! mpc status >/dev/null 2>&1; then
+	class="down"
+	text=" ⊘ "
+	tooltip="mpd down"
+else
+	state=$(mpc status 2>/dev/null | sed -n 's/^\[\([a-z]*\)\].*/\1/p' | head -n1)
+	if [ "$state" = "playing" ] || [ "$state" = "paused" ]; then
+		title=$(mpc -f '%title%' current 2>/dev/null)
+		[ -z "$title" ] && title=$(mpc -f '%file%' current 2>/dev/null)
+		[ -z "$title" ] && title="Unknown title"
+		class="$state"
+		text=" ▶ "
+		[ "$state" = "paused" ] && text=" ⏸ "
+		tooltip="$title"
+	fi
+fi
+
+printf '{"text":"%s","tooltip":"%s","class":"%s"}\n' \
+	"$(json_escape "$text")" "$(json_escape "$tooltip")" "$class"
+

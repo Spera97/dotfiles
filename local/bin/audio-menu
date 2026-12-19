@@ -1,0 +1,153 @@
+#!/usr/bin/env bash
+# waybar right-click on custom/audio — mpd queue context menu.
+# fuzzel styling comes from ~/.config/fuzzel/fuzzel.ini (theme-hooks/fuzzel.sh).
+# File picking uses zenity, consistent with qutebrowser's fileselect handler.
+#
+# music_directory is ~/Music (config/mpd/mpd.conf) — only files under it can be
+# queued. Anything else must be copied or linked into ~/Music first.
+# Playlists live in mpd's default playlist_directory (~/.config/mpd/playlists).
+
+MUSIC_DIR="$HOME/Music"
+PLAYLIST_DIR="${HOME}/.config/mpd/playlists"
+
+# Menu placement: top center, flush under waybar. Fuzzel can only position via
+# --anchor + margins; there is no way to track a specific waybar module.
+FUZZEL_BASE=(
+	fuzzel --dmenu
+	--anchor=top
+	--y-margin=0
+	--hide-prompt
+)
+
+mpd_up() { mpc status >/dev/null 2>&1; }
+
+warn() {
+	notify-send -a mpd "mpd queue" "$1" 2>/dev/null || printf '%s\n' "$1" >&2
+}
+
+# Translate an absolute path into one mpd understands: relative to
+# music_directory. Returns non-zero if the path is outside the library.
+to_mpd_path() {
+	case "$1" in
+		"$MUSIC_DIR"/*) printf '%s' "${1#"$MUSIC_DIR"/}"; return 0 ;;
+		*)              return 1 ;;
+	esac
+}
+
+outside_hint() {
+	warn "Not in your music library ($MUSIC_DIR):
+$(basename -- "$1")
+
+Copy or link it there first, e.g.
+  ln -s '$1' '$MUSIC_DIR/'"
+}
+
+add_playlist_file() {
+	# Queue entries of a user-selected .m3u/.m3u8, resolving relative
+	# paths against the playlist's own directory.
+	local pl=$1 dir line target queued=0 skipped=0
+	dir=$(dirname -- "$pl")
+	while IFS= read -r line || [ -n "$line" ]; do
+		line=${line#$'\xef\xbb\xbf'}                # strip BOM
+		case "$line" in ''|'#'*) continue ;; esac   # blanks & comments
+		line=${line%$'\r'}
+		case "$line" in
+			http*|/*) target=$line ;;               # absolute path or stream
+			*)        target="$dir/$line" ;;
+		esac
+		case "${target,,}" in
+			*.m3u|*.m3u8) add_playlist_file "$target"; continue ;;
+		esac
+		if [ -e "$target" ] && to_mpd_path "$target" >/dev/null; then
+			mpc add "$(to_mpd_path "$target")" >/dev/null 2>&1 \
+				&& queued=$((queued+1)) \
+				|| skipped=$((skipped+1))
+		else
+			skipped=$((skipped+1))
+		fi
+	done <"$pl"
+	[ "$skipped" -gt 0 ] && warn "$skipped entr(ies) in $(basename -- "$pl") are outside $MUSIC_DIR and were skipped"
+	[ "$queued" -gt 0 ] && notify-send -a mpd "mpd queue" "Queued $queued item(s)" 2>/dev/null
+	return 0
+}
+
+mpd_add_path() {
+	local abs=$1 rel
+	[ -e "$abs" ] || { warn "Not found: $abs"; return 1; }
+	case "${abs,,}" in
+		*.m3u|*.m3u8) add_playlist_file "$abs"; return 0 ;;
+	esac
+	rel=$(to_mpd_path "$abs") || { outside_hint "$abs"; return 1; }
+	mpc add "$rel" >/dev/null 2>&1 || { warn "mpd rejected: $(basename -- "$abs")"; return 1; }
+}
+
+action_add() {
+	local out abs n=0
+	out=$(zenity --file-selection --multiple --separator=$'\n' \
+		--title="Add to queue" --filename="$MUSIC_DIR/" \
+		--file-filter='Audio|*.opus *.mp3 *.flac *.ogg *.oga *.m4a *.m4b *.aac *.wav *.aiff *.aif *.wma *.wv *.ape *.mpc *.mka *.dsf' \
+		--file-filter='Playlists|*.m3u *.m3u8') || return 0
+	[ -z "$out" ] && return 0
+
+	while IFS= read -r abs; do
+		[ -n "$abs" ] || continue
+		mpd_add_path "$abs" && n=$((n+1))
+	done <<<"$out"
+	[ "$n" -gt 0 ] && notify-send -a mpd "mpd queue" "Added $n item(s)" 2>/dev/null
+	return 0
+}
+
+action_clear() {
+	mpc clear >/dev/null 2>&1
+	notify-send -a mpd "mpd queue" "Queue cleared" 2>/dev/null
+}
+
+action_select_playlist() {
+	local list name
+	list=$(mpc lsplaylists 2>/dev/null)
+	if [ -z "$list" ]; then
+		warn "No playlists in $PLAYLIST_DIR"
+		return 0
+	fi
+	name=$(printf '%s\n' "$list" | "${FUZZEL_BASE[@]}" \
+		--lines=12 --width=40 --prompt="Playlist: ") || return 0
+	[ -z "$name" ] && return 0
+	mpc clear >/dev/null 2>&1
+	mpc load "$name" >/dev/null 2>&1 || warn "Could not load: $name"
+}
+
+action_save_playlist() {
+	local name
+	name=$(zenity --entry --title="Save queue" \
+		--text="Playlist name:") || return 0
+	name=${name//[^A-Za-z0-9._-]/_}          # filesystem-safe, no backtick quoting
+	[ -z "$name" ] && return 0
+	mpc save "$name" >/dev/null 2>&1 \
+		&& notify-send -a mpd "mpd queue" "Saved playlist: $name" 2>/dev/null \
+		|| warn "Could not save playlist: $name"
+}
+
+action_edit_queue() {
+	# Step 2 — the j/k queue editor TUI. Nothing to do yet.
+	warn "Queue editor is not implemented yet"
+}
+
+main() {
+	mpd_up || exit 0   # pill does nothing when mpd is down
+
+	local choice
+	choice=$(printf '%s\n' \
+		$'    Add to queue\n    Edit queue\n    Clear queue\n    Select playlist\n    Save queue as playlist' \
+		| "${FUZZEL_BASE[@]}" --lines=5 --width=24) || exit 0
+
+	case "$choice" in
+		*"Add to queue")           action_add ;;
+		*"Edit queue")             action_edit_queue ;;
+		*"Clear queue")            action_clear ;;
+		*"Select playlist")        action_select_playlist ;;
+		*"Save queue as playlist") action_save_playlist ;;
+	esac
+}
+
+main
+

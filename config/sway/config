@@ -146,6 +146,9 @@ bar {
 # floating_wifi app id for popup menus
 for_window [app_id="floating_wifi"] floating enable, resize set 620 px 520 px, move position center
 
+# floating media popup
+for_window [app_id="floating_audio"] floating enable, resize set 640 px 640 px, move position center
+
 # floating audio popup
 for_window [app_id="org.pulseaudio.pavucontrol"] floating enable, resize 680 px 50 px, move position center
 

@@ -1,0 +1,10 @@
+install.sh:6:link_path() {
+install.sh:113:link_path "$DOTFILES_DIR/bashrc" "$HOME/.bashrc"
+install.sh:116:    link_path "$file" "$HOME/.config/nvim/$(basename "$file")"
+install.sh:136:        link_path "$file" "$HOME/.config/$rel"
+install.sh:143:        link_path "$script" "$HOME/.local/bin/$(basename "$script")"
+install.sh:145:    link_path "$DOTFILES_DIR/local/share/theme-hooks" "$HOME/.local/share/theme-hooks"
+install.sh:149:	    link_path "$app" "$HOME/.local/share/applications/$(basename "$app")"
+install.sh:154:        link_path "$DOTFILES_DIR/res/cube-lock" "$HOME/.local/share/cube-lock"
+install.sh:202:            link_path "$unit" "$HOME/.config/systemd/user/$(basename "$unit")"
+install.sh:207:            link_path "$app" "$HOME/.local/share/applications/$(basename "$app")"

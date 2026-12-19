@@ -1,7 +1,7 @@
 config.load_autoconfig(False)
 
 c.content.blocking.method = "both"
-c.window.transparent = True
+# c.window.transparent = True
 
 c.url.searchengines = {
     "DEFAULT": "https://duckduckgo.com/?q={}",
@@ -13,9 +13,9 @@ c.url.searchengines = {
 }
 
 c.fileselect.handler = "external"
-c.fileselect.single_file.command = ["zenity", "--file-selection", "--filename={}"]
-c.fileselect.multiple_files.command = ["zenity", "--file-selection", "multiple", "--separator=|", "--filename={}"]
-c.fileselect.folder.command = ["zenity", "--file-selection", "directory", "--filename={}"]
+c.fileselect.single_file.command = ["zenity", "--file-selection"]
+c.fileselect.multiple_files.command = ["zenity", "--file-selection", "--multiple", "--separator=|"]
+c.fileselect.folder.command = ["zenity", "--file-selection", "--directory"]
 
 config.bind("=", "zoom-in")
 config.bind("+", "zoom")

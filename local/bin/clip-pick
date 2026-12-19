@@ -1,6 +1,23 @@
 #!/usr/bin/env bash
 
-selection=$(cliphist list | fuzzel --dmenu --prompt "Clipboard: ")
+# Cache a decoded thumbnail per image entry so fuzzel can show icons
+# (rofi extended dmenu icon protocol: line + \0icon\x1f<path>)
+thumbnail_dir="${XDG_CACHE_HOME:-$HOME/.cache}/cliphist/thumbnails"
+mkdir -p "$thumbnail_dir"
+
+cliphist_list=$(cliphist list)
+
+selection=$(printf '%s\n' "$cliphist_list" \
+    | gawk -v tdir="$thumbnail_dir" '
+match($0, /^([0-9]+)\s(\[\[ )?binary.*(jpg|jpeg|png|bmp|gif|webp)/, grp) {
+    thumb = tdir "/" grp[1] "." grp[3]
+    system("[ -s " thumb " ] || printf '%s\\t' " grp[1] " | cliphist decode >" thumb)
+    print $0 "\0icon\x1f" thumb
+    next
+}
+1
+' | fuzzel --dmenu --prompt "Clipboard: ")
+
 [ -z "$selection" ] && exit 0
 
 printf '%s\n' "$selection" | cliphist decode | wl-copy
@@ -18,3 +35,10 @@ case "${app_id,,}" in
         wtype -M ctrl -k v -m ctrl
         ;;
 esac
+
+# Drop thumbnails whose cliphist entry is gone
+find "$thumbnail_dir" -type f | while IFS= read -r thumb; do
+    id=$(basename "${thumb%.*}")
+    grep -q "^${id}\s" <<<"$cliphist_list" || rm "$thumb"
+done
+

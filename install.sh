@@ -118,6 +118,12 @@ done
 
 # 3. GUI Desktop setup (skipped on headless machines)
 if [[ "$ans_gui" =~ ^[Yy]$ ]]; then
+    mkdir -p "$HOME/Music"
+    mkdir -p "$HOME/Pictures/Lock-Screen"
+    mkdir -p "$HOME/Pictures/Screenshots"
+    mkdir -p "$HOME/Pictures/Splash"
+    mkdir -p "$HOME/Pictures/Wallpapers"
+
     mapfile -t gui_pkgs < <(read_pkg_list "$DOTFILES_DIR/packages/gui.txt")
     install_pkgs "${gui_pkgs[@]}"
 
@@ -136,6 +142,15 @@ if [[ "$ans_gui" =~ ^[Yy]$ ]]; then
         link_path "$file" "$HOME/.config/$rel"
     done < <(find "$DOTFILES_DIR/config" -type f -print0)
 
+    # mpd user service - config/* loop skips systemd/*, link explicitly
+    link_path "$DOTFILES_DIR/config/systemd/user/mpd.service" "$HOME/.config/systemd/user/mpd.service"
+
+    if command -v mpd >/dev/null 2>&1; then
+	    systemctl --user daemon-reload
+	    systemctl --user stop mpd 2>/dev/null || true
+	    systemctl --user enable --now mpd
+    fi
+
     # Symlink user scripts & theme hooks
     chmod +x "$DOTFILES_DIR"/local/bin/* "$DOTFILES_DIR"/local/share/theme-hooks/*.sh
     for script in "$DOTFILES_DIR"/local/bin/*; do
@@ -143,6 +158,11 @@ if [[ "$ans_gui" =~ ^[Yy]$ ]]; then
         link_path "$script" "$HOME/.local/bin/$(basename "$script")"
     done
     link_path "$DOTFILES_DIR/local/share/theme-hooks" "$HOME/.local/share/theme-hooks"
+
+    for app in "$DOTFILES_DIR"/local/share/applications/gui/*.desktop; do
+	    [ -f "$app" ] || continue
+	    link_path "$app" "$HOME/.local/share/applications/$(basename "$app")"
+    done
 
     # Symlink cube-lock animation frames
     if [ -d "$DOTFILES_DIR/res/cube-lock" ]; then
@@ -197,7 +217,7 @@ ExecStart=/usr/sbin/thd --triggers /etc/triggerhappy/triggers.d/ --socket /run/t
             link_path "$unit" "$HOME/.config/systemd/user/$(basename "$unit")"
         done
 
-        for app in "$DOTFILES_DIR"/local/share/applications/*.desktop; do
+        for app in "$DOTFILES_DIR"/local/share/applications/torrent/*.desktop; do
             [ -f "$app" ] || continue
             link_path "$app" "$HOME/.local/share/applications/$(basename "$app")"
         done

@@ -1,0 +1,379 @@
+#!/usr/bin/env bash
+# audio-tui — mpd control panel rendered inside a floating kitty window
+# (app_id="floating_audio", see config/sway/config). Launched by audio-popup.
+#
+# All colours come from config/theme/colors.env. Every width is computed at
+# draw time from the terminal size and the current labels, so resizing the
+# window or relabelling a button requires no layout changes.
+
+THEME_FILE="${HOME}/.config/theme/colors.env"
+[ ! -f "$THEME_FILE" ] && THEME_FILE="${HOME}/dotfiles/config/theme/colors.env"
+# shellcheck source=/dev/null
+[ -f "$THEME_FILE" ] && source "$THEME_FILE"
+
+# bare hex (no '#') -> truecolor SGR sequence
+sgr() { printf '38;2;%d;%d;%d' "$((16#${1:0:2}))" "$((16#${1:2:2}))" "$((16#${1:4:2}))"; }
+
+C_SEL=$(sgr "${ACCENT:-7cbeff}")
+C_DIM=$(sgr "${BRIGHT_BLACK:-5c6b6b}")
+C_TEXT=$(sgr "${FG:-afc2c2}")
+C_HI=$(sgr "${FG_BRIGHT:-eaf4f4}")
+C_ON=$(sgr "${BRIGHT_GREEN:-78c996}")
+C_ERR=$(sgr "${BRIGHT_RED:-ff7070}")
+R=$'\e[0m'
+
+# Row definitions. Labels are placeholders; swap in glyphs later and the
+# borders re-fit automatically.
+TRANSPORT=("prev" "play" "next")
+TOGGLES=("shuffle" "loop song" "loop all" "play once")
+MENU_LABEL="menu"
+WIDGETS=5                       # 0 songs, 1 progress, 2 transport, 3 toggles, 4 menu
+
+SEL=0                           # selected section
+SUB=0                           # selected button within a row
+
+# ---- mpd state, refreshed every render ----------------------------------
+STATE="" IDX=0 TOTAL=0 EL_S=0 DU_S=0
+REPEAT=off RND=off SINGLE=off MPD_DOWN=0
+TITLES=() FILES=()
+
+flag() {
+	printf '%s\n' "$STATUS" | grep -oE "$1: *(on|off)" | sed 's/.*: *//' | head -1
+}
+
+read_state() {
+	STATE="" IDX=0 TOTAL=0 EL_S=0 DU_S=0
+	REPEAT=off RND=off SINGLE=off TITLES=() FILES=()
+	MPD_DOWN=1
+
+	STATUS=$(mpc status 2>/dev/null) || return
+	[ -z "$STATUS" ] && return
+	MPD_DOWN=0
+
+	# mpc prints a "now playing" title line above the status block, and the
+	# volume/flag spacing varies, so match by pattern rather than line number.
+	local l1
+	l1=$(printf '%s\n' "$STATUS" | grep -m1 '^\[')
+	[ -z "$l1" ] && return
+
+	[[ $l1 =~ \[([a-z]+)\] ]] && STATE=${BASH_REMATCH[1]}
+
+	IDX=$(printf '%s' "$l1" | sed -n 's/.*#\([0-9]*\)\/\([0-9]*\).*/\1/p')
+	TOTAL=$(printf '%s' "$l1" | sed -n 's/.*#\([0-9]*\)\/\([0-9]*\).*/\2/p')
+	[[ $IDX =~ ^[0-9]+$ ]]   || IDX=0
+	[[ $TOTAL =~ ^[0-9]+$ ]] || TOTAL=0
+
+	[[ $l1 =~ ([0-9]+):([0-9]+)/([0-9]+):([0-9]+) ]] && {
+		EL_S=$((10#${BASH_REMATCH[1]} * 60 + 10#${BASH_REMATCH[2]}))
+		DU_S=$((10#${BASH_REMATCH[3]} * 60 + 10#${BASH_REMATCH[4]}))
+	}
+
+	REPEAT=$(flag repeat); RND=$(flag random); SINGLE=$(flag single)
+	mapfile -t TITLES < <(mpc -f '%title%' playlist 2>/dev/null)
+	mapfile -t FILES < <(mpc -f '%file%' playlist 2>/dev/null)
+}
+
+song_name() {
+	local t=${TITLES[$(( $1 - 1 ))]:-}
+	if [ -z "$t" ]; then
+		local f=${FILES[$(( $1 - 1 ))]:-}
+		t=${f##*/}
+		t=${t%.*}
+	fi
+	[ -z "$t" ] && t="Unknown title"
+	printf '%s' "$t"
+}
+
+# ---- drawing primitives --------------------------------------------------
+hbar() {                        # repeat $2 of char $1
+	local n=$2 s
+	[ "$n" -le 0 ] && return 0
+	printf -v s '%*s' "$n" ''
+	printf '%s' "${s// /$1}"
+}
+
+trunc() {                       # truncate to $2 chars, ellipsis if cut
+	local s=$1 n=$2
+	[ "${#s}" -le "$n" ] && { printf '%s' "$s"; return; }
+	printf '%s…' "${s:0:$((n - 1))}"
+}
+
+selcol() {
+	if [ "$1" -eq "$SEL" ]; then printf '%s' "$C_SEL"; else printf '%s' "$C_DIM"; fi
+}
+
+box_top() {                     # colour, width, title ("" = plain)
+	local col=$1 w=$2 title=$3 inner
+	inner=$((w - 2))
+	if [ -n "$title" ]; then
+		mid="─ ${title} "
+		mid+=$(hbar '─' $((inner - ${#mid})))
+	else
+		mid=$(hbar '─' "$inner")
+	fi
+	printf '\e[%sm┌%s┐\e[0m\e[K\n' "$col" "$mid"
+}
+
+box_bot() {
+	local col=$1 w=$2
+	printf '\e[%sm└%s┘\e[0m\e[K\n' "$col" "$(hbar '─' $((w - 2)))"
+}
+
+# one content row: colour, width, plain length, pre-coloured body
+row() {
+	local col=$1 w=$2 len=$3 body=$4
+	local pad=$((w - 4 - len))
+	[ "$pad" -lt 0 ] && pad=0
+	printf '\e[%sm│\e[0m %s%*s \e[%sm│\e[0m\e[K\n' "$col" "$body" "$pad" '' "$col"
+}
+
+button() {                      # border colour, label colour, label
+	printf '\e[%sm┌ \e[0m\e[%sm%s\e[0m\e[%sm ┐\e[0m ' "$1" "$2" "$3" "$1"
+}
+
+fmt_time() { printf '%d:%02d' "$(( $1 / 60 ))" "$(( $1 % 60 ))"; }
+
+# ---- sections ------------------------------------------------------------
+section_songs() {
+	local col=$1 w=$2 cw=$3 i n plain body
+	if [ "$TOTAL" -eq 0 ]; then
+		plain="Queue empty"
+		row "$col" "$w" "${#plain}" "$(printf '\e[%sm%s\e[0m' "$C_DIM" "$plain")"
+		return
+	fi
+	for i in -1 0 1; do
+		n=$((IDX + i))
+		if [ "$n" -ge 1 ] && [ "$n" -le "$TOTAL" ]; then
+			plain="#${n}/${TOTAL} $(song_name "$n")"
+		else
+			plain=""
+		fi
+		[ "${#plain}" -gt "$cw" ] && plain=$(trunc "$plain" "$cw")
+		if [ "$i" -eq 0 ]; then
+			body=$(printf '\e[%sm%s\e[0m' "$C_HI" "$plain")
+		else
+			body=$(printf '\e[%sm%s\e[0m' "$C_DIM" "$plain")
+		fi
+		row "$col" "$w" "${#plain}" "$body"
+	done
+}
+
+section_progress() {
+	local col=$1 w=$2 cw=$3
+	local counter barw pos left right pad
+	counter="$(fmt_time "$EL_S")/$(fmt_time "$DU_S")"
+	barw=$((cw - ${#counter} - 1))
+	[ "$barw" -lt 4 ] && barw=4
+
+	pos=0
+	[ "$DU_S" -gt 0 ] && pos=$((EL_S * barw / DU_S))
+	[ "$pos" -gt "$barw" ] && pos=$barw
+
+	left=$(hbar '─' "$pos")
+	right=$(hbar '─' "$((barw - pos - 1))")
+	pad=$((cw - barw - 1 - ${#counter}))
+	[ "$pad" -lt 0 ] && pad=0
+
+	printf '\e[%sm│\e[0m %s\e[%sm●\e[0m\e[%sm%s\e[0m %s%*s \e[%sm│\e[0m\e[K\n' \
+		"$col" "$left" "$C_SEL" "$C_DIM" "$right" "$counter" "$pad" '' "$col"
+}
+
+# toggles: 0 shuffle (independent), 1 loop song, 2 loop all, 3 play once
+tog_active() {
+	case "$1" in
+		0) [ "$RND" = on ] && return 0 ;;
+		1) { [ "$REPEAT" = on ] && [ "$SINGLE" = on ]; } && return 0 ;;
+		2) { [ "$REPEAT" = on ] && [ "$SINGLE" = off ]; } && return 0 ;;
+		3) { [ "$REPEAT" = off ] && [ "$SINGLE" = off ]; } && return 0 ;;
+	esac
+	return 1
+}
+
+# ---- button rows ---------------------------------------------------------
+# One row of complete 3-line boxes, horizontally centred so that the left
+# margin, the gaps between boxes and the right margin are all the same
+# width. Widths are recomputed from the labels and the live terminal width
+# on every render, so it re-centres on resize and on any label change.
+# Args: one "border|labelcolour|text" triple per box.
+draw_box_row() {
+	local -a spec=("$@") wds=()
+	local i n=${#spec[@]} sumw=0 gap bc lc lbl pad cols line
+
+	for i in "${!spec[@]}"; do
+		IFS='|' read -r _bc _lc lbl <<<"${spec[$i]}"
+		wds[$i]=$(( ${#lbl} + 4 ))        # 2 borders + 1 pad space each side
+		sumw=$((sumw + wds[i]))
+	done
+
+	cols=$(tput cols 2>/dev/null); [ -z "$cols" ] && cols=80
+	[ "$cols" -lt 40 ] && cols=40
+
+	# n boxes need n+1 spaces (left margin, n-1 inner gaps, right margin)
+	gap=$(( (cols - sumw) / (n + 1) ))
+	[ "$gap" -lt 1 ] && gap=1
+
+	for line in top mid bot; do
+		printf '%*s' "$gap" ''
+		for i in "${!spec[@]}"; do
+			IFS='|' read -r bc lc lbl <<<"${spec[$i]}"
+			[ "$i" -gt 0 ] && printf '%*s' "$gap" ''
+			pad=$((wds[i] - 2))
+			case "$line" in
+				top) printf '\e[%sm┌%s┐\e[0m' "$bc" "$(hbar '─' "$pad")" ;;
+				bot) printf '\e[%sm└%s┘\e[0m' "$bc" "$(hbar '─' "$pad")" ;;
+				*)   printf '\e[%sm│\e[0m \e[%sm%s\e[0m \e[%sm│\e[0m' "$bc" "$lc" "$lbl" "$bc" ;;
+			esac
+		done
+		printf '\e[K\n'
+	done
+}
+
+section_transport() {
+	local mid="play" i lbl bc lc
+	[ "$STATE" = playing ] && mid="pause"
+
+	local -a spec=()
+	for i in 0 1 2; do
+		lbl=${TRANSPORT[$i]}
+		[ "$i" -eq 1 ] && lbl=$mid
+		if [ "$SEL" -eq 2 ] && [ "$SUB" -eq "$i" ]; then
+			bc=$C_SEL; lc=$C_HI
+		else
+			bc=$C_DIM; lc=$C_TEXT
+		fi
+		spec+=("$bc|$lc|$lbl")
+	done
+	draw_box_row "${spec[@]}"
+}
+
+section_toggles() {
+	local i lbl bc lc
+	local -a spec=()
+	for i in 0 1 2 3; do
+		lbl=${TOGGLES[$i]}
+		if [ "$SEL" -eq 3 ] && [ "$SUB" -eq "$i" ]; then
+			bc=$C_SEL; lc=$C_HI                 # selection wins
+		elif tog_active "$i"; then
+			bc=$C_ON;  lc=$C_ON                 # active -> green border
+		else
+			bc=$C_DIM; lc=$C_TEXT
+		fi
+		spec+=("$bc|$lc|$lbl")
+	done
+	draw_box_row "${spec[@]}"
+}
+
+section_menu() {
+	local bc=$C_DIM lc=$C_TEXT
+	if [ "$SEL" -eq 4 ]; then bc=$C_SEL; lc=$C_HI; fi
+	draw_box_row "$bc|$lc|$MENU_LABEL"
+}
+
+
+render() {
+	local cols cw c
+	cols=$(tput cols 2>/dev/null); [ -z "$cols" ] && cols=80
+	[ "$cols" -lt 40 ] && cols=40
+
+	read_state
+	printf '\e[H'
+
+	if [ "$MPD_DOWN" = 1 ]; then
+		printf '\e[%sm  mpd is not running  \e[0m\e[K\n' "$C_ERR"
+		printf '\e[J'
+		return
+	fi
+
+	cw=$((cols - 4))
+
+	c=$(selcol 0)
+	box_top "$c" "$cols" ""
+	section_songs "$c" "$cols" "$cw"
+	box_bot "$c" "$cols"
+
+	c=$(selcol 1)
+	box_top "$c" "$cols" ""
+	section_progress "$c" "$cols" "$cw"
+	box_bot "$c" "$cols"
+
+	#c=$(selcol 2)
+	section_transport #"$c"
+
+	#c=$(selcol 3)
+	section_toggles #"$c"
+
+	#c=$(selcol 4)
+	section_menu #"$c"
+
+	printf '\e[J'
+}
+
+# ---- actions -------------------------------------------------------------
+seek_by() { mpc seek "$1" >/dev/null 2>&1; }
+
+set_mode() {
+	case "$1" in
+		song)     mpc single on >/dev/null 2>&1;  mpc repeat on >/dev/null 2>&1 ;;
+		all)      mpc single off >/dev/null 2>&1; mpc repeat on >/dev/null 2>&1 ;;
+		once)     mpc single off >/dev/null 2>&1; mpc repeat off >/dev/null 2>&1 ;;
+	esac
+}
+
+activate() {
+	case "$SEL" in
+		1) : ;;                                        # progress bar: no click action
+		2) case "$SUB" in
+			0) mpc prev >/dev/null 2>&1 ;;
+			1) mpc toggle >/dev/null 2>&1 ;;
+			2) mpc next >/dev/null 2>&1 ;;
+		esac ;;
+		3) case "$SUB" in
+			0) mpc random >/dev/null 2>&1 ;;           # independent
+			1) tog_active 1 && mpc single off >/dev/null 2>&1 || set_mode song ;;
+			2) tog_active 2 && mpc repeat off >/dev/null 2>&1 || set_mode all ;;
+			3) tog_active 3 && : || set_mode once ;;   # already the default state
+		esac ;;
+		4) "${HOME}/.local/bin/audio-menu" ;;
+	esac
+}
+
+move_sub() {                     # $1 = +1 / -1
+	local d=$1 n
+	case "$SEL" in
+		1) seek_by "$([ "$d" -gt 0 ] && echo +5 || echo -5)" ;;
+		2) n=${#TRANSPORT[@]}
+		   SUB=$((SUB + d)); [ "$SUB" -lt 0 ] && SUB=0; [ "$SUB" -ge "$n" ] && SUB=$((n - 1)) ;;
+		3) n=${#TOGGLES[@]}
+		   SUB=$((SUB + d)); [ "$SUB" -lt 0 ] && SUB=0; [ "$SUB" -ge "$n" ] && SUB=$((n - 1)) ;;
+	esac
+}
+
+# ---- main loop -----------------------------------------------------------
+tput civis
+printf '\e[2J'
+trap 'tput cnorm; printf "\e[2J"; exit 0' EXIT INT TERM
+trap 'render' WINCH
+
+while true; do
+	render
+	IFS= read -rsn1 -t 1 key || key=""
+
+	if [ "$key" = $'\e' ]; then       # arrow keys arrive as ESC + 2 bytes
+		read -rsn2 -t 0.01 seq 2>/dev/null || seq=""
+		case "$seq" in
+			'[A') key=Up ;; '[B') key=Down ;;
+			'[C') key=Right ;; '[D') key=Left ;;
+			*)    key=Escape ;;
+		esac
+	fi
+
+	case "$key" in
+		q|Q|Escape)      exit 0 ;;
+		j|Down)          SEL=$(( (SEL + 1) % WIDGETS )); SUB=0 ;;
+		k|Up)            SEL=$(( (SEL + WIDGETS - 1) % WIDGETS )); SUB=0 ;;
+		h|Left)          move_sub -1 ;;
+		l|Right)         move_sub +1 ;;
+		' '|space)       activate ;;
+	esac
+done
+

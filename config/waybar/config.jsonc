@@ -21,6 +21,7 @@
     ],
     "modules-right": [
         //"mpd",
+	"custom/audio",
         //"idle_inhibitor",
         "pulseaudio",
         "custom/network",
@@ -94,7 +95,7 @@
         "tooltip": true,
         "tooltip-format": "{app}: {title}"
     },
-    "mpd": {
+    /* "mpd": {
         "format": "{stateIcon} {consumeIcon}{randomIcon}{repeatIcon}{singleIcon}{artist} - {album} - {title} ({elapsedTime:%M:%S}/{totalTime:%M:%S}) ⸨{songPosition}|{queueLength}⸩ {volume}% ",
         "format-disconnected": "Disconnected ",
         "format-stopped": "{consumeIcon}{randomIcon}{repeatIcon}{singleIcon}Stopped ",
@@ -119,7 +120,7 @@
         },
         "tooltip-format": "MPD (connected)",
         "tooltip-format-disconnected": "MPD (disconnected)"
-    },
+    }, */
     "idle_inhibitor": {
         "format": "{icon}",
         "format-icons": {
@@ -129,7 +130,7 @@
     },
     "tray": {
         // "icon-size": 21,
-        "spacing": 10,
+        "spacing": 10
         // "icons": {
         //   "blueman": "bluetooth",
         //   "TelegramDesktop": "$HOME/.local/share/icons/hicolor/16x16/apps/telegram.png"
@@ -153,14 +154,21 @@
         "format": "{}"
 	//"
     },
-    "temperature": {
+    "custom/audio": {
+	    "exec": "~/.local/bin/audio-status",
+	    "return-type": "json",
+	    "interval": 1,
+	    "on-click": "~/.local/bin/audio-popup",
+	    "on-click-right": "~/.local/bin/audio-menu"
+    },
+    /* "temperature": {
         // "thermal-zone": 2,
         // "hwmon-path": "/sys/class/hwmon/hwmon2/temp1_input",
         "critical-threshold": 80,
         // "format-critical": "{temperatureC}°C {icon}",
         "format": "{temperatureC}°C {icon}",
         "format-icons": ["󰉬", "", "󰉪"]
-    },
+    }, */
     "backlight": {
         // "device": "acpi_video1",
         "format": "{percent}% {icon}",
@@ -196,16 +204,16 @@
         "power-saver": ""
       }
     },
-//    "network": {
-        // "interface": "wlp2*", // (Optional) To force the use of this interface
-//        "format-wifi": "{essid} ({signalStrength}%) ",
-//        "format-ethernet": "{ipaddr}/{cidr} 󰊗",
-//        "tooltip-format": "{ifname} via {gwaddr} 󰊗",
-//        "format-linked": "{ifname} (No IP) 󰊗",
-//        "format-disconnected": "Disconnected ⚠",
-//        "format-alt": "{ifname}: {ipaddr}/{cidr}",
-//	"on-click": "kitty --app-id floating-wifi --class floating_wifi -o remember_window_size=no -o initial_window_width=620 -o initial_window_height=520 -o window_padding_width=4 -e impala"
-//    },
+    /* "network": {
+        "interface": "wlp2*", // (Optional) To force the use of this interface
+        "format-wifi": "{essid} ({signalStrength}%) ",
+        "format-ethernet": "{ipaddr}/{cidr} 󰊗",
+        "tooltip-format": "{ifname} via {gwaddr} 󰊗",
+        "format-linked": "{ifname} (No IP) 󰊗",
+        "format-disconnected": "Disconnected ⚠",
+        "format-alt": "{ifname}: {ipaddr}/{cidr}",
+	"on-click": "kitty --app-id floating-wifi --class floating_wifi -o remember_window_size=no -o initial_window_width=620 -o initial_window_height=520 -o window_padding_width=4 -e impala"
+    },*/
     "custom/network": {
 	    "exec": "~/.local/bin/wifi-status",
 	    "interval": 5,
@@ -251,7 +259,7 @@
             "car": "",
             "default": ["", "", ""]
         },
-        "on-click": "~/.local/bin/audio-popup"
+        "on-click": "~/.local/bin/pulse-popup"
     },
     "custom/media": {
         "format": "{icon} {text}",

@@ -34,8 +34,11 @@ wireplumber
 pavucontrol
 playerctl
 inotify-tools
-
 swayfx
 wayfreeze-git
 triggerhappy
-
+mpv
+mpd
+mpc
+ncmpcpp
+swayimg

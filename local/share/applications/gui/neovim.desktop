@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=neovim
+GenericName=Text Editor
+Exec=kitty --class=floating_editor nvim %f
+Terminal=false
+Categories=Utility;TextEditor;

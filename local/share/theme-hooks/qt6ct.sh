@@ -37,7 +37,6 @@ INNER
 
 cat << INNER > "$HOME/.config/qt6ct/qss/theme.qss"
 QWidget {
-    background-color: #${BG};
     color: #${FG};
     font-family: "${FONT}";
     font-size: ${FONT_SIZE}px;

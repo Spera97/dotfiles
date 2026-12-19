@@ -1,7 +1,61 @@
 #!/usr/bin/env bash
 
-if pgrep -x pavucontrol >/dev/null 2>&1; then
-	pkill -x pavucontrol
-else
-	pavucontrol &
+FLAG="/tmp/audio-popup-open"
+SESSION="/tmp/audio-popup-session.conf"
+
+if [ -f "$FLAG" ]; then
+	rm -f "$FLAG" "$SESSION"
+	swaymsg '[app_id="floating_audio"] kill' >/dev/null 2>&1
+	exit 0
 fi
+
+cat << 'EOF' > "$SESSION"
+new_tab Audio
+launch --title "Audio" audio-tui
+focus
+EOF
+
+touch "$FLAG"
+
+kitty --app-id floating_audio \
+	-o confirm_os_window_close=0 \
+	-o remember_window_size=no \
+	-o initial_window_width=640 \
+	-o initial_window_height=640 \
+	-o window_padding_width=6 \
+	--session "$SESSION"
+
+if [ -f "$FLAG" ]; then
+	rm -f "$FLAG" "$SESSION"
+fi
+#!/usr/bin/env bash
+
+FLAG="/tmp/audio-popup-open"
+SESSION="/tmp/audio-popup-session.conf"
+
+if [ -f "$FLAG" ]; then
+	rm -f "$FLAG" "$SESSION"
+	swaymsg '[app_id="floating_audio"] kill' >/dev/null 2>&1
+	exit 0
+fi
+
+cat << 'EOF' > "$SESSION"
+new_tab Audio
+launch --title "Audio" audio-tui
+focus
+EOF
+
+touch "$FLAG"
+
+kitty --app-id floating_audio \
+	-o confirm_os_window_close=0 \
+	-o remember_window_size=no \
+	-o initial_window_width=640 \
+	-o initial_window_height=400 \
+	-o window_padding_width=6 \
+	--session "$SESSION"
+
+if [ -f "$FLAG" ]; then
+	rm -f "$FLAG" "$SESSION"
+fi
+
