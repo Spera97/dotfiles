@@ -1,0 +1,296 @@
+#!/usr/bin/env bash
+# queue-editor — reorder/remove the mpd queue. Second tab of the audio popup
+# (app_id="floating_audio", see config/sway/config). Launched by audio-popup.
+#
+# Styled after audio-tui: colours from config/theme/colors.env, truecolor
+# SGR, box borders, viewport scrolling around the selection.
+#
+# Keys: j/k select, J/K move song down/up, H/L move to top/bottom,
+#       d delete, s save as playlist, o load playlist, c clear,
+#       q/Esc close the whole popup window (both tabs).
+
+THEME_FILE="${HOME}/.config/theme/colors.env"
+[ ! -f "$THEME_FILE" ] && THEME_FILE="${HOME}/dotfiles/config/theme/colors.env"
+# shellcheck source=/dev/null
+[ -f "$THEME_FILE" ] && source "$THEME_FILE"
+
+sgr() { printf '38;2;%d;%d;%d' "$((16#${1:0:2}))" "$((16#${1:2:2}))" "$((16#${1:4:2}))"; }
+
+C_SEL=$(sgr "${ACCENT:-7cbeff}")
+C_DIM=$(sgr "${BRIGHT_BLACK:-5c6b6b}")
+C_TEXT=$(sgr "${FG:-afc2c2}")
+C_HI=$(sgr "${FG_BRIGHT:-eaf4f4}")
+C_ERR=$(sgr "${BRIGHT_RED:-ff7070}")
+R=$'\e[0m'
+
+SEL=0                              # selected queue position, 0-based
+TITLES=() FILES=() IDX=0 TOTAL=0 MPD_DOWN=1
+VSTART=0
+
+HINTS_ITEMS=("j/k select  J/K move  H/L top/bottom  d delete  s save  o load  c clear  q quit")
+HINT_LINES=()
+
+read_state() {
+	IDX=0 TOTAL=0 TITLES=() FILES=()
+	MPD_DOWN=1
+
+	local STATUS l1
+	STATUS=$(mpc status 2>/dev/null) || return
+	[ -z "$STATUS" ] && return
+	MPD_DOWN=0
+
+	# mpc prints the song title as its own first line; match by pattern.
+	l1=$(printf '%s\n' "$STATUS" | grep -m1 '^\[')
+	[ -z "$l1" ] && return
+
+	IDX=$(printf '%s' "$l1" | sed -n 's/.*#\([0-9]*\)\/\([0-9]*\).*/\1/p')
+	TOTAL=$(printf '%s' "$l1" | sed -n 's/.*#\([0-9]*\)\/\([0-9]*\).*/\2/p')
+	[[ $IDX =~ ^[0-9]+$ ]]   || IDX=0
+	[[ $TOTAL =~ ^[0-9]+$ ]] || TOTAL=0
+
+	mapfile -t TITLES < <(mpc -f '%title%' playlist 2>/dev/null)
+	mapfile -t FILES < <(mpc -f '%file%' playlist 2>/dev/null)
+	[ "${#TITLES[@]}" -gt "$TOTAL" ] && TOTAL=${#TITLES[@]}
+
+	[ "$SEL" -ge "$TOTAL" ] && SEL=$((TOTAL - 1))
+	[ "$SEL" -lt 0 ] && SEL=0
+}
+
+song_name() {
+	local t=${TITLES[$1]:-}
+	if [ -z "$t" ]; then
+		local f=${FILES[$1]:-}
+		t=${f##*/}
+		t=${t%.*}
+	fi
+	[ -z "$t" ] && t="Unknown title"
+	printf '%s' "$t"
+}
+
+# ---- drawing primitives (shared with audio-tui) --------------------------
+hbar() {
+	local n=$2 s
+	[ "$n" -le 0 ] && return 0
+	printf -v s '%*s' "$n" ''
+	printf '%s' "${s// /$1}"
+}
+
+trunc() {
+	local s=$1 n=$2
+	[ "${#s}" -le "$n" ] && { printf '%s' "$s"; return; }
+	printf '%s…' "${s:0:$((n - 1))}"
+}
+
+box_top() {
+	local col=$1 w=$2 title=$3 inner mid
+	inner=$((w - 2))
+	if [ -n "$title" ]; then
+		mid="─ ${title} "
+		mid+=$(hbar '─' $((inner - ${#mid})))
+	else
+		mid=$(hbar '─' "$inner")
+	fi
+	printf '\e[%sm┌%s┐\e[0m\e[K\n' "$col" "$mid"
+}
+
+box_bot() {
+	local col=$1 w=$2
+	printf '\e[%sm└%s┘\e[0m\e[K\n' "$col" "$(hbar '─' $((w - 2)))"
+}
+
+# one content row: colour, width, plain length, pre-coloured body
+row() {
+	local col=$1 w=$2 len=$3 body=$4
+	local pad=$((w - 4 - len))
+	[ "$pad" -lt 0 ] && pad=0
+	printf '\e[%sm│\e[0m %s%*s \e[%sm│\e[0m\e[K\n' "$col" "$body" "$pad" '' "$col"
+}
+
+build_hint_lines() {               # $1 = width; fills HINT_LINES (greedy wrap)
+	local w=$1 line="" item i
+	HINT_LINES=()
+	for item in "${HINT_ITEMS[@]}"; do
+		if [ -z "$line" ]; then
+			line=$item
+		elif [ $(( ${#line} + 2 + ${#item} )) -le "$w" ]; then
+			line="$line  $item"
+		else
+			HINT_LINES+=("$line")
+			line=$item
+		fi
+	done
+	[ -n "$line" ] && HINT_LINES+=("$line")
+	for i in "${!HINT_LINES[@]}"; do
+		[ "${#HINT_LINES[$i]}" -gt "$w" ] && \
+			HINT_LINES[$i]=$(trunc "${HINT_LINES[$i]}" "$w")
+	done
+}
+
+render() {
+	local cols lines vis shown start i idx0 n plain c hl
+	cols=$(tput cols 2>/dev/null);   [ -z "$cols" ]  && cols=80
+	[ "$cols" -lt 40 ] && cols=40
+	lines=$(tput lines 2>/dev/null); [ -z "$lines" ] && lines=24
+
+	read_state
+	printf '\e[H'
+
+	if [ "$MPD_DOWN" = 1 ]; then
+		printf '\e[%sm  mpd is not running  \e[0m\e[K\n' "$C_ERR"
+		printf '\e[J'
+		return
+	fi
+
+	build_hint_lines "$((cols - 1))"          # -1 leaves room for the leading space
+	hl=${#HINT_LINES[@]}
+	[ "$hl" -eq 0 ] && hl=1                   # pathological width: one dim row
+
+	vis=$((lines - 2 - hl))                   # box borders + hint rows
+	[ "$vis" -lt 3 ] && vis=3
+	shown=$TOTAL
+	[ "$shown" -gt "$vis" ] && shown=$vis
+
+	# minimal-scroll viewport: the list only moves when the selection
+	# would leave the visible window
+	if [ "$TOTAL" -le "$shown" ]; then
+		VSTART=0
+	else
+		[ "$SEL" -lt "$VSTART" ] && VSTART=$SEL
+		[ "$SEL" -ge "$((VSTART + shown))" ] && VSTART=$((SEL - shown + 1))
+		[ "$VSTART" -lt 0 ] && VSTART=0
+		[ "$VSTART" -gt "$((TOTAL - shown))" ] && VSTART=$((TOTAL - shown))
+	fi
+
+	box_top "$C_DIM" "$cols" "Queue: $TOTAL song(s), playing #$IDX"
+
+	if [ "$TOTAL" -eq 0 ]; then
+		plain="Queue empty"
+		printf '\e[%sm│\e[0m %s\e[%sm%s\e[0m%*s \e[%sm│\e[0m\e[K\n' \
+			"$C_DIM" '' "$C_DIM" "$plain" "$((cols - 4 - ${#plain}))" '' "$C_DIM"
+	else
+		for ((i = 0; i < shown; i++)); do
+			idx0=$((VSTART + i))
+			n=$((idx0 + 1))
+			plain="#${n} $(song_name "$idx0")"
+			[ "${#plain}" -gt $((cols - 4)) ] && plain=$(trunc "$plain" "$((cols - 4))")
+			if [ "$idx0" -eq "$SEL" ]; then
+				c=$C_SEL
+			elif [ "$n" -eq "$IDX" ]; then
+				c=$C_HI
+			else
+				c=$C_DIM
+			fi
+			printf '\e[%sm│\e[0m %s\e[%sm%s\e[0m%*s \e[%sm│\e[0m\e[K\n' \
+				"$C_DIM" '' "$c" "$plain" "$((cols - 4 - ${#plain}))" '' "$C_DIM"
+		done
+	fi
+
+	box_bot "$C_DIM" "$cols"
+
+	# last emitted line gets NO trailing newline, so the cursor never
+	# advances past the last row (a \n there is what scrolls the frame)
+	if [ "$hl" -gt 1 ]; then
+		for ((i = 0; i < hl - 1; i++)); do
+			printf '\e[%sm %s\e[0m\e[K\n' "$C_DIM" "${HINT_LINES[$i]}"
+		done
+		printf '\e[%sm %s\e[0m\e[K' "$C_DIM" "${HINT_LINES[$((hl - 1))]}"
+	else
+		printf '\e[%sm %s\e[0m\e[K' "$C_DIM" "${HINT_LINES[0]}"
+	fi
+
+	printf '\e[J'
+}
+
+selcol_helper() { printf '%s' "$C_DIM"; }
+
+trap 'printf "\e[2J"; render' WINCH
+
+# ---- actions -------------------------------------------------------------
+close_all() {
+	# kill the whole popup window so BOTH tabs close (wifi-popup bug fix);
+	# outside sway the swaymsg no-ops and the plain exit closes this tab.
+	swaymsg '[app_id="floating_audio"] kill' >/dev/null 2>&1 || true
+	exit 0
+}
+
+move_to() {                       # $1 = target position, 1-based
+	local to=$1
+	[ "$SEL" -eq "$((to - 1))" ] && return 0
+	mpc move "$((SEL + 1))" "$to" >/dev/null 2>&1 && SEL=$((to - 1))
+}
+
+do_save() {
+	local name
+	name=$(zenity --entry --title="Save queue" --text="Playlist name:") || return 0
+	name=${name//[^A-Za-z0-9._-]/_}
+	[ -z "$name" ] && return 0
+	mpc save "$name" >/dev/null 2>&1 \
+		&& notify-send -a mpd "mpd queue" "Saved playlist: $name" 2>/dev/null \
+		|| notify-send -a mpd "mpd queue" "Could not save playlist: $name" 2>/dev/null
+}
+
+do_load() {
+	local list name
+	list=$(mpc lsplaylists 2>/dev/null)
+	if [ -z "$list" ]; then
+		notify-send -a mpd "mpd queue" "No playlists" 2>/dev/null
+		return 0
+	fi
+	name=$(printf '%s\n' "$list" | fuzzel --dmenu --lines=12 --width=40 \
+		--prompt="Playlist: ") || return 0
+	[ -z "$name" ] && return 0
+	mpc clear >/dev/null 2>&1
+	mpc load "$name" >/dev/null 2>&1
+	SEL=0
+}
+
+do_clear() {
+	mpc clear >/dev/null 2>&1
+	SEL=0
+	notify-send -a mpd "mpd queue" "Queue cleared" 2>/dev/null
+}
+
+# ---- main loop -----------------------------------------------------------
+#tput civis
+#printf '\e[2J'
+#trap 'tput cnorm; printf "\e[2J"; exit 0' EXIT INT TERM
+
+tput smcup
+tput civis
+trap 'tput cnorm; tput rmcup; exit 0' EXIT INT TERM
+
+while true; do
+	render
+	IFS= read -rsn1 -t 1 key || key=""
+
+	if [ "$key" = $'\e' ]; then       # arrow keys arrive as ESC + 2 bytes
+		read -rsn2 -t 0.01 seq 2>/dev/null || seq=""
+		case "$seq" in
+			'[A') key=Up ;; '[B') key=Down ;;
+			'[C') key=Right ;; '[D') key=Left ;;
+			*)    key=Escape ;;
+		esac
+	fi
+
+	[ "$TOTAL" -eq 0 ] && {
+		case "$key" in
+			q|Q|Escape) close_all ;;
+		esac
+		continue
+	}
+
+	case "$key" in
+		q|Q|Escape) close_all ;;
+		j|Down)     SEL=$(( (SEL + 1) % TOTAL )) ;;
+		k|Up)       SEL=$(( (SEL + TOTAL - 1) % TOTAL )) ;;
+		J)          move_to "$((SEL + 2))" ;;          # one place down
+		K)          move_to "$SEL" ;;                  # one place up
+		H)          move_to 1 ;;                       # to top
+		L)          move_to "$TOTAL" ;;                # to bottom
+		d)          mpc del "$((SEL + 1))" >/dev/null 2>&1 ;;
+		s)          do_save ;;
+		o)          do_load ;;
+		c)          do_clear ;;
+	esac
+done
+

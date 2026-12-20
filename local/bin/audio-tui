@@ -348,10 +348,22 @@ move_sub() {                     # $1 = +1 / -1
 	esac
 }
 
+close_all() {
+	# close the whole popup window (both tabs); outside sway the swaymsg
+	# no-ops and the plain exit closes this tab.
+	swaymsg '[app_id="floating_audio"] kill' >/dev/null 2>&1 || true
+	exit 0
+}
+
 # ---- main loop -----------------------------------------------------------
+#tput civis
+#printf '\e[2J'
+#trap 'tput cnorm; printf "\e[2J"; exit 0' EXIT INT TERM
+
+tput smcup
 tput civis
-printf '\e[2J'
-trap 'tput cnorm; printf "\e[2J"; exit 0' EXIT INT TERM
+trap 'tput cnorm; tput rmcup; exit 0' EXIT INT TERM
+
 trap 'render' WINCH
 
 while true; do
@@ -368,7 +380,7 @@ while true; do
 	fi
 
 	case "$key" in
-		q|Q|Escape)      exit 0 ;;
+		q|Q|Escape)      close_all ;;
 		j|Down)          SEL=$(( (SEL + 1) % WIDGETS )); SUB=0 ;;
 		k|Up)            SEL=$(( (SEL + WIDGETS - 1) % WIDGETS )); SUB=0 ;;
 		h|Left)          move_sub -1 ;;

@@ -1,21 +1,40 @@
 #!/usr/bin/env bash
+# audio-popup — floating kitty window, two tabs: audio-tui and queue-editor.
+# Toggle state is read from sway's window tree, not a flag file, so the
+# toggle can never desync from the real window state.
+#
+# The popup owns a private listen_on socket so audio-menu can switch it to
+# the queue tab even when invoked from waybar (no controlling terminal).
 
-FLAG="/tmp/audio-popup-open"
 SESSION="/tmp/audio-popup-session.conf"
+SOCK="${XDG_RUNTIME_DIR:-/tmp}/kitty-audio.sock"
+FOCUS="${1:-audio}"          # audio | queue
 
-if [ -f "$FLAG" ]; then
-	rm -f "$FLAG" "$SESSION"
+if swaymsg -t get_tree 2>/dev/null | grep -q '"app_id": "floating_audio"'; then
 	swaymsg '[app_id="floating_audio"] kill' >/dev/null 2>&1
+	rm -f "$SESSION"
 	exit 0
 fi
 
-cat << 'EOF' > "$SESSION"
+if [ "$FOCUS" = queue ]; then
+	cat << 'EOF' > "$SESSION"
+new_tab Audio
+launch --title "Audio" audio-tui
+new_tab Queue
+launch --title "Queue" queue-editor
+focus
+EOF
+else
+	cat << 'EOF' > "$SESSION"
 new_tab Audio
 launch --title "Audio" audio-tui
 focus
+new_tab Queue
+launch --title "Queue" queue-editor
 EOF
+fi
 
-touch "$FLAG"
+rm -f "$SOCK"
 
 kitty --app-id floating_audio \
 	-o confirm_os_window_close=0 \
@@ -23,39 +42,16 @@ kitty --app-id floating_audio \
 	-o initial_window_width=640 \
 	-o initial_window_height=640 \
 	-o window_padding_width=6 \
+	-o allow_remote_control=yes \
+	-o "listen_on=unix:${SOCK}" \
+	-o tab_bar_edge=top \
+	-o tab_bar_style=separator \
+	-o "tab_separator= │ " \
+	-o "tab_title_template= {index}: {title} " \
+	-o "map alt+tab next_tab" \
+	-o "map alt+1 goto_tab 1" \
+	-o "map alt+2 goto_tab 2" \
 	--session "$SESSION"
 
-if [ -f "$FLAG" ]; then
-	rm -f "$FLAG" "$SESSION"
-fi
-#!/usr/bin/env bash
-
-FLAG="/tmp/audio-popup-open"
-SESSION="/tmp/audio-popup-session.conf"
-
-if [ -f "$FLAG" ]; then
-	rm -f "$FLAG" "$SESSION"
-	swaymsg '[app_id="floating_audio"] kill' >/dev/null 2>&1
-	exit 0
-fi
-
-cat << 'EOF' > "$SESSION"
-new_tab Audio
-launch --title "Audio" audio-tui
-focus
-EOF
-
-touch "$FLAG"
-
-kitty --app-id floating_audio \
-	-o confirm_os_window_close=0 \
-	-o remember_window_size=no \
-	-o initial_window_width=640 \
-	-o initial_window_height=400 \
-	-o window_padding_width=6 \
-	--session "$SESSION"
-
-if [ -f "$FLAG" ]; then
-	rm -f "$FLAG" "$SESSION"
-fi
+rm -f "$SESSION" "$SOCK"
 

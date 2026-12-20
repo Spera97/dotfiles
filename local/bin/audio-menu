@@ -10,6 +10,12 @@
 MUSIC_DIR="$HOME/Music"
 PLAYLIST_DIR="${HOME}/.config/mpd/playlists"
 
+AUDIO_SOCK="${XDG_RUNTIME_DIR:-/tmp}/kitty-audio.sock"
+
+audio_popup_open() {
+	swaymsg -t get_tree 2>/dev/null | grep -q '"app_id": "floating_audio"'
+}
+
 # Menu placement: top center, flush under waybar. Fuzzel can only position via
 # --anchor + margins; there is no way to track a specific waybar module.
 FUZZEL_BASE=(
@@ -128,8 +134,16 @@ action_save_playlist() {
 }
 
 action_edit_queue() {
-	# Step 2 — the j/k queue editor TUI. Nothing to do yet.
-	warn "Queue editor is not implemented yet"
+	if audio_popup_open; then
+		# popup is open: switch it to the queue tab (tab 2)
+		kitty @ --to "unix:${AUDIO_SOCK}" focus-tab --match index:2 \
+			>/dev/null 2>&1 \
+			|| kitty @ --to "unix:${AUDIO_SOCK}" action goto-tab 2 \
+				>/dev/null 2>&1 \
+			|| warn "Popup is open but could not switch to the queue tab"
+	else
+		"${HOME}/.local/bin/audio-popup" queue
+	fi
 }
 
 main() {

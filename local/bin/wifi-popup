@@ -19,14 +19,14 @@ new_tab Ethernet
 launch --title "Ethernet" ethernet-tui
 focus
 new_tab Wi-Fi
-launch --title "Wi-Fi" impala
+launch --title "Wi-Fi" impala-tui
 EOF
 else
 	cat << 'EOF' > "$SESSION"
 new_tab Ethernet
 launch --title "Ethernet" ethernet-tui
 new_tab Wi-Fi
-launch --title "Wi-Fi" impala
+launch --title "Wi-Fi" impala-tui
 focus
 EOF
 fi

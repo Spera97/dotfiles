@@ -130,6 +130,7 @@ while true; do
 			pkill -RTMIN+8 waybar
 			;;
 		q|Q)
+			swaymsg '[app_id="floating_wifi"] kill' >/dev/null 2>&1 || true
 			exit 0
 			;;
 	esac

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Run impala inside the wifi popup; on exit close the whole popup window
+# (both tabs), mirroring ethernet-tui's close behaviour.
+if ! nmcli -t -f TYPE device 2>/dev/null | grep -qx wifi; then
+	impala "$@"
+	exit 0
+fi
+
+impala "$@"
+swaymsg '[app_id="floating_wifi"] kill' >/dev/null 2>&1 || true
+
